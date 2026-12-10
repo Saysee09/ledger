@@ -1303,7 +1303,7 @@ function inboxChip() {
 }
 ACT.inbox = () => inboxSheet();
 function inboxSheet() {
-  pendFix(); cardPayTidy(); selfTidy(); emiTidy();
+  pendFix(); cardPayTidy(); selfTidy(); emiTidy(); autoTidy();
   const P = inboxParts(true), n = P.sort.length;
   let h = '';
   if (n) h += `<div class="ibx-h"><span>📩 To sort · ${n}</span><span style="text-transform:none;letter-spacing:0">bank SMS</span></div>` + pendListHtml(P.sort);
@@ -1515,9 +1515,23 @@ function selfTidy() {
   const taken = k => new Set(S.pend.filter(p => p.status === 'done' && p.dir === k && p.done).map(p => p.done)), tc = taken('credit'), td = taken('debit'), ops = [];
   N.forEach(p => {
     const isC = p.dir === 'credit'; if (isC ? !stCredit(p) : !(p.dir === 'debit' && !p.card && ownAcc(p.account))) return;
-    const t = S.trf.find(t => !isCardAcc(t.from) && !isCardAcc(t.to) && Math.abs(t.amount - p.amount) < .005 && (Math.abs(tsMs(String(t.ts)) - tsMs(p.ts)) <= 6 * 3600e3 || String(t.ts).slice(0, 10) === pDay(p)) && (isC ? t.to === p.account && !tc.has(t.id) : t.from === p.account && !td.has(t.id)));
+    const t = S.trf.find(t => !isCardAcc(t.from) && !isCardAcc(t.to) && Math.abs(t.amount - p.amount) < .005 && (Math.abs(tsMs(String(t.ts)) - tsMs(p.ts)) <= ST_WIN || String(t.ts).slice(0, 10) === pDay(p)) && (isC ? t.to === p.account && !tc.has(t.id) : t.from === p.account && !td.has(t.id)));
     if (!t) return; (isC ? tc : td).add(t.id);
     ops.push(up('Pending', Object.assign({}, p, { status: 'done', done: t.id, account: p.account })));
+  });
+  if (ops.length) commit(ops); return ops.length;
+}
+/* auto-logged bills / SIPs (Spotify, Google Play, etc.) already deducted from the account: file the matching debit SMS quietly */
+function autoTidy() {
+  const N = pendNew().filter(p => p.dir === 'debit' && p.account); if (!N.length) return 0;
+  const taken = new Set(S.pend.filter(p => p.status === 'done' && p.dir === 'debit' && p.done).map(p => p.done)), ops = [];
+  const autos = S.exp.filter(e => /^R/.test(e.id) || /· auto-logged$/i.test(e.remarks || '')).map(e => ({ id: e.id, acc: e.account, amount: e.amount, ts: e.ts }))
+    .concat(S.inv.filter(e => /^R/.test(e.id) || /· auto-logged$/i.test(e.remarks || '')).map(e => ({ id: e.id, acc: e.from, amount: e.amount, ts: e.ts })));
+  if (!autos.length) return 0;
+  N.forEach(p => {
+    const hit = autos.find(x => !taken.has(x.id) && x.acc === p.account && Math.abs(x.amount - p.amount) < .01 && Math.abs(dayDiff(String(x.ts).slice(0, 10), pDay(p))) <= 3);
+    if (!hit) return; taken.add(hit.id);
+    ops.push(up('Pending', Object.assign({}, p, { status: 'done', done: hit.id, account: p.account })));
   });
   if (ops.length) commit(ops); return ops.length;
 }
@@ -1828,7 +1842,7 @@ function compose(kind, id, dup) {
   const spend = live(spendable); if (!spend.length) return toast('Add a bank or cash account first');
   const src = id ? S[kind].find(x => x.id === id) : null, v = src || {}, editing = !!(src && !dup);
   const def = k => { const p = S.prefs['acc_' + k]; return (spend.find(a => a.name === p) || spend[0]).name; };
-  U.c = { mine: !!v.mine, kind, id: editing ? id : null, orig: editing ? JSON.parse(JSON.stringify(src)) : null, cat: v.category || S.prefs.lastCat || visCats()[0].name, acc: v.account || def(kind), from: v.from || def(kind), to: v.to || '', src: v.source || S.cfg.sources[0], type: v.type || S.cfg.invTypes[0], splitOn: false, split: [], splitMe: true, photo: null };
+  U.c = { mine: !!v.mine, kind, id: editing ? id : null, orig: editing ? JSON.parse(JSON.stringify(src)) : null, cat: v.category || S.prefs.lastCat || visCats()[0].name, acc: v.account || def(kind), from: v.from || def(kind), to: v.to || '', src: v.source || S.cfg.sources[0], type: v.type || S.cfg.invTypes[0], splitOn: false, split: [], splitMe: true, splitMode: 'eq', splitAmts: {}, photo: null };
   if (!visCats().some(c => c.name === U.c.cat) && !v.category) U.c.cat = visCats()[0].name;
   if (kind === 'trf' && !U.c.to) U.c.to = (S.accounts.find(a => !a.archived && a.name !== U.c.from) || {}).name || '';
   if (kind === 'inv' && !src) { const ia = live(a => a.type === 'investment')[0]; U.c.to = ia ? ia.name : ''; }
@@ -1940,21 +1954,35 @@ function splitMath(a, n, me) {
   if (!me && r2(a - share * (n - 1)) <= 0) share = Math.floor((a / div) * 100) / 100;
   return { div, share, my: me ? r2(a - share * n) : 0, first: me ? share : r2(a - share * (n - 1)) };
 }
+function splitCustomAlloc(c, a) {
+  if (c.splitMode !== 'cust' || !c.split.length) return;
+  const m = splitMath(a, c.split.length, !!c.splitMe);
+  c.split.forEach((nm, idx) => { if (c.splitAmts[nm] == null) c.splitAmts[nm] = idx === 0 && !c.splitMe ? m.first : m.share; });
+}
 function splitHtml() {
   const c = U.c; if (!c.splitOn) return '';
-  return `<div class="box"><div class="chips wrap" style="margin-top:8px"><button class="chip ${c.splitMe ? 'on' : ''}" data-act="splitMe">${c.splitMe ? '✓ Include me' : 'Exclude me (all owed)'}</button></div><div class="lbl" style="margin-top:8px">Split equally with</div><div class="chips wrap">${splitNames().map(x => `<button class="chip ${c.split.includes(x) ? 'on' : ''}" data-act="splitP" data-v="${esc(x)}">${esc(x)}</button>`).join('') || '<span class="hint" style="margin:0">Add the friends you paid for 👇</span>'}</div><div class="addrow"><input id="spName" placeholder="Friend's name" data-enter="1" autocomplete="off"><button class="btn sm" data-act="splitAdd">Add</button></div><div class="hint" id="splitSum"></div></div>`;
+  const a = parseAmt($('#cAmt') ? $('#cAmt').value : '') || 0;
+  splitCustomAlloc(c, a);
+  return `<div class="box"><div class="chips wrap" style="margin-top:8px"><button class="chip ${c.splitMe ? 'on' : ''}" data-act="splitMe">${c.splitMe ? '✓ Include me' : 'Exclude me (all owed)'}</button><button class="chip ${c.splitMode === 'eq' ? 'on' : ''}" data-act="splitMode" data-v="eq">Equal</button><button class="chip ${c.splitMode === 'cust' ? 'on' : ''}" data-act="splitMode" data-v="cust">Custom ₹</button></div><div class="lbl" style="margin-top:8px">${c.splitMode === 'cust' ? 'Custom split with' : 'Split equally with'}</div><div class="chips wrap">${splitNames().map(x => `<button class="chip ${c.split.includes(x) ? 'on' : ''}" data-act="splitP" data-v="${esc(x)}">${esc(x)}</button>`).join('') || '<span class="hint" style="margin:0">Add the friends you paid for 👇</span>'}</div><div class="addrow"><input id="spName" placeholder="Friend's name" data-enter="1" autocomplete="off"><button class="btn sm" data-act="splitAdd">Add</button></div>${c.splitMode === 'cust' && c.split.length ? `<div style="margin-top:8px">${c.split.map(nm => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0"><span style="font-size:.86rem;font-weight:700">${esc(nm)}</span><input inputmode="decimal" class="sp-ca" data-n="${esc(nm)}" data-in="spCust" data-enter="1" value="${c.splitAmts[nm] || ''}" style="width:96px;text-align:right;padding:7px 10px"></div>`).join('')}</div>` : ''}<div class="hint" id="splitSum"></div></div>`;
 }
 function splitSum() {
   const el = $('#splitSum'); if (!el) return; const c = U.c, a = parseAmt($('#cAmt').value) || 0, n = c.split.length, me = !!c.splitMe;
   if (!n) { el.innerHTML = me ? 'Pick who you paid for. Your share is logged as your expense; the rest goes to Loans as "owed to you".' : 'Pick who you paid for. Your expense is ₹0 and the full amount goes to Loans as "owed to you".'; return; }
+  if (c.splitMode === 'cust') {
+    const fSum = r2(c.split.reduce((s, nm) => s + (+c.splitAmts[nm] || 0), 0)), my = r2(a - fSum);
+    el.innerHTML = my < -0.004 ? `<span class="red">Friends' shares (${inr(fSum)}) exceed total ${inr(a)}</span>` : me ? `Your expense <b>${inr(my)}</b> · friends owe <b>${inr(fSum)}</b>` : `Friends owe <b>${inr(fSum)}</b>${Math.abs(my) > .004 ? ` (${inr(Math.abs(my))} difference from ${inr(a)})` : ' ✓ matches total'}`;
+    return;
+  }
   const m = splitMath(a, n, me);
   el.innerHTML = me
     ? `Total ${inr(a)} ÷ ${m.div} → your expense <b>${inr(m.my)}</b> · each friend owes you <b>${inr(m.share)}</b>`
     : `Total ${inr(a)} ÷ ${m.div} (you're excluded) → your expense <b>₹0</b> · each friend owes you <b>${inr(m.share)}</b>`;
 }
 ACT.splitT = () => { U.c.splitOn = !U.c.splitOn; $('#splitChip').classList.toggle('on', U.c.splitOn); $('#splitBox').innerHTML = splitHtml(); splitSum(); };
-ACT.splitMe = () => { U.c.splitMe = !U.c.splitMe; $('#splitBox').innerHTML = splitHtml(); splitSum(); };
-ACT.splitP = el => { const v = el.dataset.v, s = U.c.split; const i = s.indexOf(v); if (i >= 0) s.splice(i, 1); else s.push(v); $('#splitBox').innerHTML = splitHtml(); splitSum(); };
+ACT.splitMe = () => { U.c.splitMe = !U.c.splitMe; if (U.c.splitMode === 'cust') U.c.splitAmts = {}; $('#splitBox').innerHTML = splitHtml(); splitSum(); };
+ACT.splitMode = el => { U.c.splitMode = el.dataset.v; U.c.splitAmts = {}; $('#splitBox').innerHTML = splitHtml(); splitSum(); };
+IN.spCust = el => { U.c.splitAmts[el.dataset.n] = parseAmt(el.value) || 0; splitSum(); };
+ACT.splitP = el => { const v = el.dataset.v, s = U.c.split; const i = s.indexOf(v); if (i >= 0) { s.splice(i, 1); delete U.c.splitAmts[v]; } else s.push(v); $('#splitBox').innerHTML = splitHtml(); splitSum(); };
 ACT.splitAdd = () => { const i = $('#spName'), n = i.value.trim(); if (!n) return; const ex = S.loans.filter(l => l.dir === 'owed').map(l => l.name).concat(U.c.split).find(x => x.toLowerCase() === n.toLowerCase()) || n; if (!U.c.split.includes(ex)) U.c.split.push(ex); $('#splitBox').innerHTML = splitHtml(); splitSum(); };
 /* bill photo */
 ACT.photoPick = () => { U.noLock = Date.now() + 120000; $('#cPhoto').click(); };
@@ -2056,14 +2084,26 @@ ACT.cSave = async () => {
   }
   const ops = [];
   if (splitting) {
-    const n = c.split.length, m = splitMath(a, n, splitMe);
-    if (splitMe) {
-      row.amount = m.my; row.remarks = (rem || c.cat) + ' · split ÷' + m.div;
-      c.split.forEach(nm => { const L = findOrMakeLoan(nm, 'owed', ops); ops.push(up('LoanLog', { id: uid('N'), ts, person: L.name, action: 'Lend', amount: m.share, account: c.acc, remarks: 'Split: ' + (rem || c.cat), loanId: L.id, ref: id })); });
-      ops.unshift(up(sheet, row));
+    const n = c.split.length, cust = c.splitMode === 'cust';
+    if (cust) {
+      const fSum = r2(c.split.reduce((s, nm) => s + (+c.splitAmts[nm] || 0), 0)), my = r2(a - fSum);
+      if (fSum <= 0) return toast('Enter split amounts for friends');
+      if (my < -0.004) return toast('Friends shares exceed total amount');
+      if (splitMe && my > 0) {
+        row.amount = my; row.remarks = (rem || c.cat) + ' · split ÷' + (n + 1);
+        ops.unshift(up(sheet, row));
+      } else { row.amount = 0; row.mine = false; }
+      c.split.forEach(nm => { const sh = r2(+c.splitAmts[nm] || 0); if (sh > 0) { const L = findOrMakeLoan(nm, 'owed', ops); ops.push(up('LoanLog', { id: uid('N'), ts, person: L.name, action: 'Lend', amount: sh, account: c.acc, remarks: 'Split: ' + (rem || c.cat), loanId: L.id, ref: id })); } });
     } else {
-      row.amount = 0; row.mine = false;
-      c.split.forEach((nm, idx) => { const L = findOrMakeLoan(nm, 'owed', ops); ops.push(up('LoanLog', { id: uid('N'), ts, person: L.name, action: 'Lend', amount: idx === 0 ? m.first : m.share, account: c.acc, remarks: 'Split: ' + (rem || c.cat), loanId: L.id, ref: id })); });
+      const m = splitMath(a, n, splitMe);
+      if (splitMe) {
+        row.amount = m.my; row.remarks = (rem || c.cat) + ' · split ÷' + m.div;
+        c.split.forEach(nm => { const L = findOrMakeLoan(nm, 'owed', ops); ops.push(up('LoanLog', { id: uid('N'), ts, person: L.name, action: 'Lend', amount: m.share, account: c.acc, remarks: 'Split: ' + (rem || c.cat), loanId: L.id, ref: id })); });
+        ops.unshift(up(sheet, row));
+      } else {
+        row.amount = 0; row.mine = false;
+        c.split.forEach((nm, idx) => { const L = findOrMakeLoan(nm, 'owed', ops); ops.push(up('LoanLog', { id: uid('N'), ts, person: L.name, action: 'Lend', amount: idx === 0 ? m.first : m.share, account: c.acc, remarks: 'Split: ' + (rem || c.cat), loanId: L.id, ref: id })); });
+      }
     }
   } else ops.unshift(up(sheet, row));
   gLink.forEach(g => ops.push(up('GoalLog', Object.assign({}, g, { amount: a, ts }))));
@@ -2433,8 +2473,22 @@ function accTiles() {
   return h;
 }
 ACT.goAcc = () => { U.mseg = 'acc'; setTab('money'); };
+function safeCashInfo() {
+  const t = today(), end = addDays(t, 30), cm = ym();
+  const bills = S.rem.filter(r => r.active !== false && r.kind !== 'task' && r.kind !== 'sip' && +r.amount > 0 && remDueDate(r) && remDueDate(r) <= end);
+  const billAmt = r2(bills.reduce((s, r) => s + remAmt(r, remDueDate(r)), 0));
+  const emis = S.emis.filter(m => m.active !== false && !['done', 'later', 'off'].includes(emiState(m).st) && !emiPaid(m, cm));
+  const emiAmt = r2(emis.reduce((s, m) => s + (+m.amount || 0), 0));
+  const cardAmt = r2(live(a => a.type === 'card' && mineA(a)).reduce((s, a) => s + Math.max(0, cardDue(a)), 0));
+  const committed = r2(billAmt + emiAmt + cardAmt), freeNow = freeTotal(), safe = r2(freeNow - committed);
+  return { freeNow, billAmt, emiAmt, cardAmt, committed, safe };
+}
 function accView() {
   let h = accTiles().replace('<div class="strip">', '<div class="accgrid">');
+  const sc = safeCashInfo();
+  if (sc.committed > 0) {
+    h += `<div class="card" style="margin-top:12px"><h2>True safe cash <small>next 30 days</small></h2><div class="grid2" style="gap:8px;margin-top:6px"><div><div class="mute" style="font-size:.75rem">Free to spend</div><b style="font-size:1.1rem">${inr(sc.freeNow)}</b></div><div><div class="mute" style="font-size:.75rem">True safe cash</div><b class="${sc.safe >= 0 ? 'green' : 'red'}" style="font-size:1.1rem">${inrS(sc.safe)}</b></div></div><div class="hint" style="margin-top:8px">Upcoming commitments: ${[sc.billAmt ? 'Bills ' + inr(sc.billAmt, 1) : '', sc.emiAmt ? 'EMIs ' + inr(sc.emiAmt, 1) : '', sc.cardAmt ? 'Card dues ' + inr(sc.cardAmt, 1) : ''].filter(Boolean).join(' · ')} = <b>${inr(sc.committed)}</b></div></div>`;
+  }
   const lo = loanTotal('owe'), ld = loanTotal('owed'), gs = S.goals.filter(g => !g.archived), gSaved = r2(gs.reduce((a, g) => a + (C.saved[g.id] || 0), 0));
   h += `<div class="group">`;
   h += `<button class="item" data-act="nwOpen"><span class="ic" style="background:var(--acc2)">📊</span><span class="mid"><b>Net worth ${inrS(nwAt(null).nw)}</b><small>Choose what counts · credit cards & limits</small></span><span class="mute" style="font-size:1.2rem">›</span></button>`;
@@ -2604,7 +2658,7 @@ function loansView() {
   let h = `<div class="hero" style="--hc:#F59E0B"><div class="hl">Loans & IOUs</div><div class="grid2" style="margin-top:8px"><div><div class="hs" style="margin:0">You owe</div><div class="hv red" style="font-size:1.7rem;margin:2px 0 0">${inr(loanTotal('owe'))}</div></div><div><div class="hs" style="margin:0">Owed to you</div><div class="hv green" style="font-size:1.7rem;margin:2px 0 0">${inr(loanTotal('owed'))}</div></div></div></div>`;
   const open = d => S.loans.filter(l => l.dir === d && Math.abs(C.lout[l.id] || 0) > .004).sort((a, b) => (C.lout[b.id] || 0) - (C.lout[a.id] || 0));
   const ow = open('owe'), od = open('owed'), settled = S.loans.filter(l => Math.abs(C.lout[l.id] || 0) <= .004);
-  h += `<div class="btns" style="margin:0 0 6px"><button class="btn" data-act="loanNew" data-d="owe">↓ I borrowed</button><button class="btn sec" data-act="loanNew" data-d="owed">↑ I lent</button>${od.length >= 2 ? `<button class="btn sec" data-act="loanGroup">🤝 Group settle</button>` : ''}</div>`;
+  h += `<div class="btns" style="margin:0 0 6px"><button class="btn" data-act="loanNew" data-d="owe">↓ I borrowed</button><button class="btn sec" data-act="loanNew" data-d="owed">↑ I lent</button>${S.loans.some(l => !l.archived && l.dir === 'owed') ? `<button class="btn sec" data-act="loanGroup">🤝 Group settle</button>` : ''}</div>`;
   if (ow.length) h += `<div class="section-t">You owe</div>` + ow.map(loanCard).join('');
   if (od.length) h += `<div class="section-t">Owed to you</div>` + od.map(loanCard).join('');
   if (!ow.length && !od.length) h += `<div class="empty"><span class="big">🤝</span>${S.loans.length ? 'All settled. Nice!' : 'Borrowed from a friend or paid for someone? Track it here. Repay in any amounts and every rupee stays linked to the right bank.'}</div>`;
@@ -2697,16 +2751,19 @@ function allocLoans(total, ids) {
   return amts;
 }
 function lgPeopleHtml() {
-  const G = U.lg, ls = S.loans.filter(l => !l.archived && l.dir === 'owed' && (C.lout[l.id] || 0) > .004);
+  const G = U.lg, ls = S.loans.filter(l => !l.archived && l.dir === 'owed').sort((a, b) => (C.lout[b.id] || 0) - (C.lout[a.id] || 0));
   const a = parseAmt($('#lgAmt') ? $('#lgAmt').value : '') || 0;
-  const selSum = r2(G.ids.reduce((s, id) => s + (+G.amts[id] || 0), 0));
-  return `<div class="lbl">Who is this payment for?</div><div class="chips wrap">${ls.map(l => `<button class="chip ${G.ids.includes(l.id) ? 'on' : ''}" data-act="lgPick" data-id="${l.id}">👤 ${esc(l.name)} <small>${inr(C.lout[l.id], 1)}</small></button>`).join('')}</div>
-  ${G.ids.length ? `<div class="box" style="margin-top:8px">${G.ids.map(id => { const l = loanById(id); if (!l) return ''; return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0"><span style="font-size:.88rem;font-weight:700">${esc(l.name)} <small class="mute">(owes ${inr(C.lout[id], 1)})</small></span><input inputmode="decimal" class="lg-a" data-id="${id}" data-in="lgPart" data-enter="1" value="${G.amts[id] || ''}" style="width:96px;text-align:right;padding:8px 10px"></div>`; }).join('')}<div class="hint" id="lgSumHint" style="margin-top:4px">Allocated <b>${inr(selSum)}</b>${a > 0 ? (Math.abs(selSum - a) <= .01 ? ' ✓ matches total' : ` of ${inr(a)}`) : ''}</div></div>` : '<div class="hint">Pick 2 or more people covered by this payment.</div>'}`;
+  const selSum = r2(G.keys.reduce((s, k) => s + (+G.amts[k] || 0), 0));
+  const labelOf = k => { const l = loanById(k); return l ? l.name : k.replace(/^new:/, ''); };
+  const owedOf = k => loanById(k) ? Math.max(0, C.lout[k] || 0) : 0;
+  return `<div class="lbl">Who is this payment for?</div><div class="chips wrap">${ls.map(l => { const v = C.lout[l.id] || 0; return `<button class="chip ${G.keys.includes(l.id) ? 'on' : ''}" data-act="lgPick" data-k="${l.id}">👤 ${esc(l.name)}${v > .004 ? ' <small>' + inr(v, 1) + '</small>' : ''}</button>`; }).join('')}${G.extra.map(nm => { const k = 'new:' + nm; return `<button class="chip ${G.keys.includes(k) ? 'on' : ''}" data-act="lgPick" data-k="${esc(k)}">👤 ${esc(nm)}</button>`; }).join('')}</div>
+  <div class="addrow" style="margin-top:8px"><input id="lgName" placeholder="Add another person" data-enter="1" autocomplete="off"><button class="btn sm" data-act="lgAdd">Add</button></div>
+  ${G.keys.length ? `<div class="box" style="margin-top:8px">${G.keys.map(k => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0"><span style="font-size:.88rem;font-weight:700">${esc(labelOf(k))} <small class="mute">${owedOf(k) > .004 ? '(owes ' + inr(owedOf(k), 1) + ')' : '(₹0 owed)'}</small></span><input inputmode="decimal" class="lg-a" data-k="${esc(k)}" data-in="lgPart" data-enter="1" value="${G.amts[k] || ''}" style="width:96px;text-align:right;padding:8px 10px"></div>`).join('')}<div class="hint" id="lgSumHint" style="margin-top:4px">Allocated <b>${inr(selSum)}</b>${a > 0 ? (Math.abs(selSum - a) <= .01 ? ' ✓ matches total' : ` of ${inr(a)}`) : ''}</div></div>` : '<div class="hint">Tap people above or add a name for this payment.</div>'}`;
 }
 ACT.loanGroup = () => {
   const accs = live(a => a.type !== 'investment'); if (!accs.length) return toast('Add a bank account first');
   const def = S.prefs['acc_loan'] && accs.find(a => a.name === S.prefs['acc_loan']) ? S.prefs['acc_loan'] : accs[0].name;
-  U.lg = { account: def, ids: [], amts: {} };
+  U.lg = { account: def, keys: [], extra: [], amts: {} };
   openSheet('Group payment received', `<label class="amtbox"><span>₹</span><input id="lgAmt" inputmode="decimal" placeholder="0" data-in="lgAmt"></label>
   <div id="lgBox">${lgPeopleHtml()}</div>
   <div class="lbl">Money came into</div><div class="chips wrap">${accs.map(a => `<button class="chip ${a.name === def ? 'on' : ''}" data-act="pick" data-o="lg" data-f="account" data-v="${esc(a.name)}">${ACC_T[a.type][0]} ${esc(a.name)} <small>${inr(C.bal[a.name], 1)}</small></button>`).join('')}<button class="chip" data-act="pick" data-o="lg" data-f="account" data-v="">Not tracked <small>no bank change</small></button></div>
@@ -2714,39 +2771,58 @@ ACT.loanGroup = () => {
   <button class="btn big" data-act="lgSave">Mark received</button>`);
   setTimeout(() => { const i = $('#lgAmt'); if (i) i.focus(); }, 340);
 };
+function lgRealloc() {
+  const G = U.lg, a = parseAmt($('#lgAmt') ? $('#lgAmt').value : '') || 0;
+  G.amts = a > 0 ? allocLoans(a, G.keys) : Object.fromEntries(G.keys.map(x => [x, r2(Math.max(0, C.lout[x] || 0))]));
+}
 ACT.lgPick = el => {
-  const G = U.lg, id = el.dataset.id, i = G.ids.indexOf(id);
-  if (i >= 0) G.ids.splice(i, 1); else G.ids.push(id);
-  const a = parseAmt($('#lgAmt') ? $('#lgAmt').value : '') || 0;
-  G.amts = a > 0 ? allocLoans(a, G.ids) : Object.fromEntries(G.ids.map(x => [x, r2(Math.max(0, C.lout[x] || 0))]));
-  $('#lgBox').innerHTML = lgPeopleHtml();
+  const G = U.lg, k = el.dataset.k, i = G.keys.indexOf(k);
+  if (i >= 0) G.keys.splice(i, 1); else G.keys.push(k);
+  lgRealloc(); $('#lgBox').innerHTML = lgPeopleHtml();
 };
-IN.lgAmt = () => {
-  const G = U.lg, a = parseAmt($('#lgAmt').value) || 0;
-  if (G.ids.length && a > 0) G.amts = allocLoans(a, G.ids);
-  $('#lgBox').innerHTML = lgPeopleHtml();
+ACT.lgAdd = () => {
+  const G = U.lg, i = $('#lgName'), n = i ? i.value.trim() : ''; if (!n) return;
+  const ex = S.loans.find(l => l.dir === 'owed' && l.name.toLowerCase() === n.toLowerCase());
+  const k = ex ? ex.id : 'new:' + (G.extra.find(x => x.toLowerCase() === n.toLowerCase()) || n);
+  if (!ex && !G.extra.some(x => x.toLowerCase() === n.toLowerCase())) G.extra.push(n);
+  if (!G.keys.includes(k)) G.keys.push(k);
+  lgRealloc(); $('#lgBox').innerHTML = lgPeopleHtml();
 };
+IN.lgAmt = () => { lgRealloc(); $('#lgBox').innerHTML = lgPeopleHtml(); };
 IN.lgPart = el => {
-  const G = U.lg; G.amts[el.dataset.id] = parseAmt(el.value) || 0;
-  const a = parseAmt($('#lgAmt') ? $('#lgAmt').value : '') || 0, selSum = r2(G.ids.reduce((s, id) => s + (+G.amts[id] || 0), 0));
+  const G = U.lg; G.amts[el.dataset.k] = parseAmt(el.value) || 0;
+  const a = parseAmt($('#lgAmt') ? $('#lgAmt').value : '') || 0, selSum = r2(G.keys.reduce((s, k) => s + (+G.amts[k] || 0), 0));
   const h = $('#lgSumHint'); if (h) h.innerHTML = `Allocated <b>${inr(selSum)}</b>${a > 0 ? (Math.abs(selSum - a) <= .01 ? ' ✓ matches total' : ` of ${inr(a)}`) : ''}`;
 };
 ACT.lgSave = () => {
   const G = U.lg, a = parseAmt($('#lgAmt').value); if (!(a > 0)) return toast('Enter an amount');
-  if (!G.ids.length) return toast('Pick at least one person');
-  const rows = G.ids.map(id => ({ id, l: loanById(id), amt: r2(+G.amts[id] || 0) })).filter(x => x.l && x.amt > 0);
+  if (!G.keys.length) return toast('Pick at least one person');
+  const ops = [], rows = G.keys.map(k => ({ k, amt: r2(+G.amts[k] || 0) })).filter(x => x.amt > 0);
   if (!rows.length) return toast('Enter amounts for the selected people');
   const tot = r2(rows.reduce((s, x) => s + x.amt, 0));
   if (Math.abs(tot - a) > .01 && !confirm(`Selected shares add up to ${fmtINR(tot)}, not ${fmtINR(a)}. Save ${fmtINR(tot)} anyway?`)) return;
   const d = $('#lgDate').value || today(), ts = d === today() ? nowTs() : d + ' 12:00:00', rem = $('#lgRem').value.trim(), refId = rows.length > 1 ? uid('L') : '';
-  const ops = rows.map(x => up('LoanLog', { id: uid('N'), ts, person: x.l.name, action: 'Receive', amount: x.amt, account: G.account, remarks: rem || 'Group settle', loanId: x.l.id, ref: refId }));
+  rows.forEach(x => {
+    const l = loanById(x.k) || findOrMakeLoan(x.k.replace(/^new:/, ''), 'owed', ops);
+    ops.push(up('LoanLog', { id: uid('N'), ts, person: l.name, action: 'Receive', amount: x.amt, account: G.account, remarks: rem || 'Group settle', loanId: l.id, ref: refId }));
+  });
   commit(ops); if (G.account) { S.prefs['acc_loan'] = G.account; save(); } shut(); render(); buzz(14);
   toast(`Received ${fmtINR(tot)} from ${rows.length} ${rows.length === 1 ? 'person' : 'people'} 🎉`);
 };
+function loanWaText(l) {
+  const v = C.lout[l.id] || 0, owe = l.dir === 'owe', hist = S.loan.filter(e => e.loanId === l.id).sort((a, b) => a.ts.localeCompare(b.ts));
+  const L = ['Hi ' + l.name + ', here is our split/loan summary:', ''];
+  hist.forEach(e => { const sg = LUP.has(e.action) ? '+' : '−'; L.push('• ' + dLabel(e.ts.slice(0, 10)) + ' · ' + (e.remarks || e.action) + ' · ' + sg + fmtINR(e.amount)); });
+  L.push('', Math.abs(v) <= .004 ? '*All settled ✓*' : (owe ? '*I owe you: ' : '*Pending balance: ') + fmtINR(v) + '*');
+  return L.join('\n');
+}
+ACT.loanWa = el => { const l = loanById(el.dataset.id); if (!l) return; window.open('https://wa.me/?text=' + encodeURIComponent(loanWaText(l)), '_blank'); };
+ACT.loanCopy = async el => { const l = loanById(el.dataset.id); if (!l) return; try { await navigator.clipboard.writeText(loanWaText(l)); toast('Summary copied ✓'); } catch (e) { toast('Could not copy'); } };
 ACT.loanOpen = el => {
   const l = loanById(el.dataset.id), v = C.lout[l.id] || 0, owe = l.dir === 'owe', hist = S.loan.filter(e => e.loanId === l.id).sort((a, b) => b.ts.localeCompare(a.ts));
   openSheet(esc(l.name), `<div class="detail"><div class="av big" style="--c:${owe ? '#E5484D' : '#11A04F'}">${esc((l.name[0] || '?').toUpperCase())}</div><div class="dv ${owe ? 'red' : 'green'}">${inr(v)}</div><div class="dt">${Math.abs(v) <= .004 ? 'All settled ✓' : owe ? 'You owe ' + esc(l.name) : esc(l.name) + ' owes you'}</div></div>
   <div class="btns"><button class="btn" data-act="loanPay" data-id="${l.id}">${owe ? 'Repay' : 'Got money back'}</button><button class="btn sec" data-act="loanMore" data-id="${l.id}">+ ${owe ? 'Borrow' : 'Lend'}</button></div>
+  ${hist.length ? `<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="loanWa" data-id="${l.id}" style="background:#25D366">WhatsApp summary</button><button class="btn sm sec" data-act="loanCopy" data-id="${l.id}">Copy text</button></div>` : ''}
   <div class="section-t">History</div>${hist.length ? `<div class="group">${hist.map(e => row({ sheet: 'LoanLog', id: e.id, icon: LUP.has(e.action) ? '⬆️' : '⬇️', color: LUP.has(e.action) ? '#F59E0B' : '#11A04F', t: e.action + (e.account ? ' · ' + e.account : ''), s: dLabel(e.ts.slice(0, 10)) + (e.remarks ? ' · ' + e.remarks : ''), amt: e.amount, sign: 0, cls: '' })).join('')}</div>` : '<div class="empty">No history.</div>'}
   ${hist.length ? '' : `<button class="btn dng" data-act="loanDel" data-id="${l.id}">Delete</button>`}`);
 };
@@ -3247,7 +3323,7 @@ function guessCat(p) { const g = SMS_GUESS.find(([r]) => r.test(p)); if (!g) ret
 /* add parsed SMS to Pending (dedupe by ref, or amount+account+minute) */
 function addPending(x, raw) {
   /* same ref + amount + direction = the same SMS twice. A self-transfer's two SMS share the UPI ref but go opposite ways: keep both */
-  const dup = S.pend.find(p => (x.ref && p.ref === x.ref && p.amount === x.amount && p.dir === x.dir) || (p.amount === x.amount && p.l4 === x.l4 && p.ts.slice(0, 16) === x.ts.slice(0, 16)));
+  const dup = S.pend.find(p => (x.ref && p.ref === x.ref && p.amount === x.amount && p.dir === x.dir) || (p.amount === x.amount && p.dir === x.dir && Math.abs(tsMs(p.ts) - tsMs(x.ts)) <= 600e3 && ((x.l4 && p.l4 === x.l4) || (x.payee && p.payee && payeeSame(x.payee, p.payee) >= .8))));
   if (dup) return null;
   const row = Object.assign({ id: uid('P'), status: 'new', account: accForSms(x), raw: String(raw || '').slice(0, 300), done: '' }, x, { card: !!x.card, atm: !!x.atm });
   commit([up('Pending', row)]); return row;
@@ -3354,7 +3430,7 @@ ACT.pendPick = el => {
   const pk = payeeFind(p.payee) || {};
   const sg = payeeSuggest(p.payee, p.amount, p.dir, p.id);
   const fi = smartCfg().prefill === false ? -1 : sg.findIndex(x => x.last.act !== 'ignore');
-  U.pd = { sg, sgi: fi, id: p.id, note: (pk.note && pk.note !== p.payee ? pk.note : '') || pk.nick || pk.note || p.payee || '', act: pk.act && PEND_ACT[p.dir].some(a => a[0] === pk.act) ? pk.act : p.dir === 'credit' ? 'inc' : p.atm ? 'trf' : 'exp', account: p.account || (pk.acc && acc(pk.acc) ? pk.acc : ''), cat: pk.category || guessCat(p.payee) || '', loan: pk.loan || '', to: p.atm ? (live(a => a.type === 'cash')[0] || {}).name || '' : (pk.to && acc(pk.to) ? pk.to : ''), splitOn: false, split: [], splitMe: true, loans: [], loanAmts: {}, mine: false, photo: null, pair: '', rem: '', fi: -1 };
+  U.pd = { sg, sgi: fi, id: p.id, note: (pk.note && pk.note !== p.payee ? pk.note : '') || pk.nick || pk.note || p.payee || '', act: pk.act && PEND_ACT[p.dir].some(a => a[0] === pk.act) ? pk.act : p.dir === 'credit' ? 'inc' : p.atm ? 'trf' : 'exp', account: p.account || (pk.acc && acc(pk.acc) ? pk.acc : ''), expectedAcc: p.account || accForSms(p) || '', src: /salary/i.test((pk.note || '') + ' ' + (p.payee || '')) ? 'Salary' : S.cfg.sources[0], cat: pk.category || guessCat(p.payee) || '', loan: pk.loan || '', to: p.atm ? (live(a => a.type === 'cash')[0] || {}).name || '' : (pk.to && acc(pk.to) ? pk.to : ''), splitOn: false, split: [], splitMe: true, splitMode: 'eq', splitAmts: {}, loans: [], loanAmts: {}, mine: false, photo: null, pair: '', rem: '', fi: -1 };
   if (fi >= 0) pdApply(U.pd, p, sg[fi].last);
   /* a credit that matches a waiting refund, or says refund / cashback */
   const rm = rfMatch(p), rw = rfWord(p);
@@ -3431,7 +3507,9 @@ function pendForm() {
   let h = `<div class="detail" style="padding-bottom:6px"><div class="dv ${p.dir === 'credit' ? 'green' : ''}">${p.dir === 'credit' ? '+' : ''}${inr(p.amount)}</div><div class="dt">${p.payee ? `<button class="nickb" data-act="nickEdit">${esc(pName(p.payee))} <span>✏️</span></button>` : '—'} · ${dLabel(p.ts.slice(0, 10))}, ${tLabel(p.ts)}${p.ref ? ' · ref ' + esc(p.ref) : ''}</div>${nickOf(p.payee) ? `<div class="hint center" style="margin-top:2px">Bank calls it ${esc(p.payee)}</div>` : ''}</div>
   ${P.act === 'emi' ? '' : pdSugBox(P, p) + pdFreshBox(P, p) + pdEmiHint(P, p)}<div class="chips wrap">${A.map(([k, l]) => chip('act', k, l)).join('')}</div>`;
   if (P.act !== 'ignore') {
+    if (smsLogged(p)) h += `<div class="hint amber" style="margin-top:6px">⚠️ Possible duplicate: an entry for ${inr(p.amount)} already exists within 3 days. Tap <b>Ignore</b> if already logged.</div>`;
     h += `<div class="lbl">${p.dir === 'credit' ? 'Into' : 'Paid from'} ${p.l4 ? '<small class="mute">(SMS: ' + esc(p.bank) + ' ·' + esc(p.l4) + ')</small>' : ''}</div><div class="chips wrap">${acChips('account')}</div>`;
+    if (P.expectedAcc && P.account && P.account !== P.expectedAcc) h += `<div class="hint amber" style="margin-top:4px">⚠️ This SMS is from ${esc((p.bank || '') + (p.l4 ? ' ·' + p.l4 : ''))} (${esc(P.expectedAcc)}), not ${esc(P.account)}.</div>`;
     const pa = acc(P.account) || {};
     if (p.l4 && P.account && !pa.others && !pa.l4) h += `<label class="check"><input type="checkbox" id="pdRem" checked> Always use ${esc(P.account)} for ·${esc(p.l4)}</label>`;
     if (pa.others && P.act === 'exp') h += `<div class="box"><div class="lbl" style="margin-top:10px">Who was it for?</div><div class="seg" style="margin:0"><button class="${!P.mine ? 'on' : ''}" data-act="pdMine" data-v="">For ${esc(pa.name)}</button><button class="${P.mine ? 'on' : ''}" data-act="pdMine" data-v="1">For me · I'll pay back</button></div><div class="hint">${P.mine ? `Counted as <b>your</b> expense, and Brokeless shows <b>you owe ${esc(pa.name)}</b> until you tap Pay back.` : `👥 Paid out of ${esc(pa.name)}'s money${pa.keptIn ? ' inside ' + esc(pa.keptIn) : ''}. Not counted as yours.`}</div></div>`;
@@ -3467,6 +3545,7 @@ function pendForm() {
     }
     if (P.act === 'trf') { h += `<div class="lbl">${p.dir === 'credit' ? 'From' : 'To'}</div><div class="chips wrap">${acChips('to')}</div>`; const pr = P.pair && S.pend.find(x => x.id === P.pair); if (pr && P.to === pr.account) h += `<div class="hint green">📩 The ${inr(pr.amount)} SMS into ${esc(pr.account)} (${tLabel(pr.ts)}) is filed with it, so it is not counted twice.</div>`; }
     if (P.act === 'emi') h += pdEmiHtml(P, p);
+    if (P.act === 'inc') h += `<div class="lbl">Source</div><div class="chips wrap">${S.cfg.sources.map(s => chip('src', s, esc(s))).join('')}</div>`;
     if (P.act === 'inv') h += `<div class="lbl">Invested into</div><div class="chips wrap">${live(a => a.type === 'investment').map(a => chip('to', a.name, '📈 ' + esc(a.name))).join('')}</div>`;
     const sg = pdNoteSug(P, p), tg = P.act === 'exp' ? allTags() : [];
     h += `<div class="lbl">Note ${p.payee ? '<small class="mute">(bank name kept: ' + esc(p.payee) + ')</small>' : ''}</div><input id="pdRemk" value="${esc(P.note)}" placeholder="e.g. Breakfast #goa-trip" maxlength="140" autocomplete="off">${sg.length || tg.length ? `<div class="chips" style="margin-top:8px">${sg.map(x => `<button class="chip" data-act="pdNote" data-v="${esc(x)}">${esc(x)}</button>`).join('')}${tg.map(t => `<button class="chip" data-act="pdTag" data-v="${esc(t)}" style="color:var(--acc)">${esc(t)}</button>`).join('')}</div>` : ''}`;
@@ -3488,13 +3567,25 @@ ACT.pdMine = el => { U.pd.mine = !!el.dataset.v; pdRe(); };
 /* split bill, from an SMS: your share is the expense, the rest is owed to you */
 function pdSplitHtml(P, p) {
   if (!P.splitOn) return '';
-  const me = P.splitMe !== false;
+  const me = P.splitMe !== false, cust = P.splitMode === 'cust';
   const names = uniq(S.loans.filter(l => l.dir === 'owed' && !l.archived).map(l => l.name).concat(P.split)), n = P.split.length, m = n ? splitMath(p.amount, n, me) : null;
-  return `<div class="box"><div class="chips wrap" style="margin-top:8px"><button class="chip ${me ? 'on' : ''}" data-act="pdSplitMe">${me ? '✓ Include me' : 'Exclude me (all owed)'}</button></div><div class="lbl" style="margin-top:8px">Split equally with</div><div class="chips wrap">${names.map(x => `<button class="chip ${P.split.includes(x) ? 'on' : ''}" data-act="pdSplitP" data-v="${esc(x)}">${esc(x)}</button>`).join('') || '<span class="hint" style="margin:0">Add the friends you paid for 👇</span>'}</div><div class="addrow"><input id="pdSpName" placeholder="Friend's name" data-enter="1" autocomplete="off"><button class="btn sm" data-act="pdSplitAdd">Add</button></div><div class="hint">${n ? (me ? `Total ${inr(p.amount)} ÷ ${m.div} → your expense <b>${inr(m.my)}</b> · each friend owes you <b>${inr(m.share)}</b>` : `Total ${inr(p.amount)} ÷ ${m.div} (you're excluded) → your expense <b>₹0</b> · each friend owes you <b>${inr(m.share)}</b>`) : (me ? 'Pick who you paid for. Your share is logged as your expense; the rest goes to Loans as "owed to you".' : 'Pick who you paid for. Your expense is ₹0 and the full amount goes to Loans as "owed to you".')}</div></div>`;
+  if (cust && n) P.split.forEach((nm, idx) => { if (P.splitAmts[nm] == null) P.splitAmts[nm] = idx === 0 && !me ? m.first : m.share; });
+  let sumLine = '';
+  if (!n) sumLine = me ? 'Pick who you paid for. Your share is logged as your expense; the rest goes to Loans as "owed to you".' : 'Pick who you paid for. Your expense is ₹0 and the full amount goes to Loans as "owed to you".';
+  else if (cust) { const fSum = r2(P.split.reduce((s, nm) => s + (+P.splitAmts[nm] || 0), 0)), my = r2(p.amount - fSum); sumLine = my < -0.004 ? `<span class="red">Friends' shares (${inr(fSum)}) exceed ${inr(p.amount)}</span>` : me ? `Your expense <b>${inr(my)}</b> · friends owe <b>${inr(fSum)}</b>` : `Friends owe <b>${inr(fSum)}</b>${Math.abs(my) > .004 ? ` (${inr(Math.abs(my))} difference)` : ' ✓ matches SMS'}`; }
+  else sumLine = me ? `Total ${inr(p.amount)} ÷ ${m.div} → your expense <b>${inr(m.my)}</b> · each friend owes you <b>${inr(m.share)}</b>` : `Total ${inr(p.amount)} ÷ ${m.div} (you're excluded) → your expense <b>₹0</b> · each friend owes you <b>${inr(m.share)}</b>`;
+  return `<div class="box"><div class="chips wrap" style="margin-top:8px"><button class="chip ${me ? 'on' : ''}" data-act="pdSplitMe">${me ? '✓ Include me' : 'Exclude me (all owed)'}</button><button class="chip ${!cust ? 'on' : ''}" data-act="pdSplitMode" data-v="eq">Equal</button><button class="chip ${cust ? 'on' : ''}" data-act="pdSplitMode" data-v="cust">Custom ₹</button></div><div class="lbl" style="margin-top:8px">${cust ? 'Custom split with' : 'Split equally with'}</div><div class="chips wrap">${names.map(x => `<button class="chip ${P.split.includes(x) ? 'on' : ''}" data-act="pdSplitP" data-v="${esc(x)}">${esc(x)}</button>`).join('') || '<span class="hint" style="margin:0">Add the friends you paid for 👇</span>'}</div><div class="addrow"><input id="pdSpName" placeholder="Friend's name" data-enter="1" autocomplete="off"><button class="btn sm" data-act="pdSplitAdd">Add</button></div>${cust && n ? `<div style="margin-top:8px">${P.split.map(nm => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0"><span style="font-size:.86rem;font-weight:700">${esc(nm)}</span><input inputmode="decimal" class="pd-sca" data-n="${esc(nm)}" data-in="pdSpCust" data-enter="1" value="${P.splitAmts[nm] || ''}" style="width:96px;text-align:right;padding:7px 10px"></div>`).join('')}</div>` : ''}<div class="hint" id="pdSplitSum">${sumLine}</div></div>`;
 }
 ACT.pdSplitT = () => { U.pd.splitOn = !U.pd.splitOn; pdRe(); };
-ACT.pdSplitMe = () => { U.pd.splitMe = U.pd.splitMe === false; pdRe(); };
-ACT.pdSplitP = el => { const s = U.pd.split, i = s.indexOf(el.dataset.v); if (i >= 0) s.splice(i, 1); else s.push(el.dataset.v); pdRe(); };
+ACT.pdSplitMe = () => { U.pd.splitMe = U.pd.splitMe === false; U.pd.splitAmts = {}; pdRe(); };
+ACT.pdSplitMode = el => { U.pd.splitMode = el.dataset.v; U.pd.splitAmts = {}; pdRe(); };
+IN.pdSpCust = el => {
+  const P = U.pd, p = S.pend.find(x => x.id === P.id); if (!P || !p) return;
+  P.splitAmts[el.dataset.n] = parseAmt(el.value) || 0;
+  const fSum = r2(P.split.reduce((s, nm) => s + (+P.splitAmts[nm] || 0), 0)), my = r2(p.amount - fSum), me = P.splitMe !== false;
+  const h = $('#pdSplitSum'); if (h) h.innerHTML = my < -0.004 ? `<span class="red">Friends' shares (${inr(fSum)}) exceed ${inr(p.amount)}</span>` : me ? `Your expense <b>${inr(my)}</b> · friends owe <b>${inr(fSum)}</b>` : `Friends owe <b>${inr(fSum)}</b>${Math.abs(my) > .004 ? ` (${inr(Math.abs(my))} difference)` : ' ✓ matches SMS'}`;
+};
+ACT.pdSplitP = el => { const s = U.pd.split, i = s.indexOf(el.dataset.v); if (i >= 0) { s.splice(i, 1); delete U.pd.splitAmts[el.dataset.v]; } else s.push(el.dataset.v); pdRe(); };
 ACT.pdSplitAdd = () => { const i = $('#pdSpName'), n = i ? i.value.trim() : ''; if (!n) return; const ex = S.loans.filter(l => l.dir === 'owed').map(l => l.name).concat(U.pd.split).find(x => x.toLowerCase() === n.toLowerCase()) || n; if (!U.pd.split.includes(ex)) U.pd.split.push(ex); pdRe(); };
 ACT.pdBackPick = el => {
   const P = U.pd, p = S.pend.find(x => x.id === P.id); if (!P || !p) return;
@@ -3529,14 +3620,25 @@ ACT.pdSave = async () => {
       catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Save'; } if (!confirm('Photo upload failed (' + netMsg(e) + '). Save without photo?')) return; }
     }
     if (nSp) {
-      const m = splitMath(a, nSp, splitMe);
-      if (splitMe) {
-        row.amount = m.my; row.remarks = note + ' · split ÷' + m.div;
-        P.split.forEach(nm => { const L = findOrMakeLoan(nm, 'owed', ops); ops.push(up('LoanLog', { id: uid('N'), ts, person: L.name, action: 'Lend', amount: m.share, account: P.account, remarks: 'Split: ' + note, loanId: L.id, ref: id })); });
-        ops.unshift(up('Expenses', row));
+      if (P.splitMode === 'cust') {
+        const fSum = r2(P.split.reduce((s, nm) => s + (+P.splitAmts[nm] || 0), 0)), my = r2(a - fSum);
+        if (fSum <= 0) return toast('Enter split amounts for friends');
+        if (my < -0.004) return toast('Friends shares exceed total amount');
+        if (splitMe && my > 0) {
+          row.amount = my; row.remarks = note + ' · split ÷' + (nSp + 1);
+          ops.unshift(up('Expenses', row));
+        } else { row.amount = 0; row.mine = false; }
+        P.split.forEach((nm, idx) => { const sh = r2(+P.splitAmts[nm] || 0); if (sh > 0) { const L = findOrMakeLoan(nm, 'owed', ops); ops.push(up('LoanLog', { id: (!splitMe || my <= 0) && idx === 0 ? id : uid('N'), ts, person: L.name, action: 'Lend', amount: sh, account: P.account, remarks: 'Split: ' + note, loanId: L.id, ref: id })); } });
       } else {
-        row.amount = 0; row.mine = false;
-        P.split.forEach((nm, idx) => { const L = findOrMakeLoan(nm, 'owed', ops); ops.push(up('LoanLog', { id: idx === 0 ? id : uid('N'), ts, person: L.name, action: 'Lend', amount: idx === 0 ? m.first : m.share, account: P.account, remarks: 'Split: ' + note, loanId: L.id, ref: id })); });
+        const m = splitMath(a, nSp, splitMe);
+        if (splitMe) {
+          row.amount = m.my; row.remarks = note + ' · split ÷' + m.div;
+          P.split.forEach(nm => { const L = findOrMakeLoan(nm, 'owed', ops); ops.push(up('LoanLog', { id: uid('N'), ts, person: L.name, action: 'Lend', amount: m.share, account: P.account, remarks: 'Split: ' + note, loanId: L.id, ref: id })); });
+          ops.unshift(up('Expenses', row));
+        } else {
+          row.amount = 0; row.mine = false;
+          P.split.forEach((nm, idx) => { const L = findOrMakeLoan(nm, 'owed', ops); ops.push(up('LoanLog', { id: idx === 0 ? id : uid('N'), ts, person: L.name, action: 'Lend', amount: idx === 0 ? m.first : m.share, account: P.account, remarks: 'Split: ' + note, loanId: L.id, ref: id })); });
+        }
       }
     } else ops.unshift(up('Expenses', row));
     if (row.mine) { const L = heldLoan(row.account, ops); ops.push(up('LoanLog', { id: uid('N'), ts, person: L.name, action: 'Borrow', amount: row.amount, account: '', remarks: 'Used for me: ' + note, loanId: L.id, ref: id })); }
@@ -3556,7 +3658,7 @@ ACT.pdSave = async () => {
     if (ex) { commit([up('Pending', Object.assign({}, p, { status: 'done', done: ex.id, account: P.account }))]); buzz(10); toast('Filed with the ' + m.name + ' EMI already logged for ' + mLabel(per)); return pendNext(); }
     ops.push(up('EMILog', { id, ts, emi: m.name, account: P.account, amount: a, period: per, remarks: note && note !== p.payee ? note : '', emiId: m.id }));
   }
-  else if (P.act === 'inc') ops.push(up('Income', { id, ts, account: P.account, amount: a, source: /salary/i.test(note + ' ' + p.payee) ? 'Salary' : S.cfg.sources[0], remarks: note, payee: p.payee || '' }));
+  else if (P.act === 'inc') ops.push(up('Income', { id, ts, account: P.account, amount: a, source: P.src || (/salary/i.test(note + ' ' + p.payee) ? 'Salary' : S.cfg.sources[0]), remarks: note, payee: p.payee || '' }));
   else if (P.act === 'trf') { if (!P.to || P.to === P.account) return toast('Pick the other account'); ops.push(up('Transfers', p.dir === 'credit' ? { id, ts, from: P.to, to: P.account, amount: a, remarks: note } : { id, ts, from: P.account, to: P.to, amount: a, remarks: note })); }
   else if (P.act === 'inv') { if (!P.to) return toast('Pick the investment account'); ops.push(up('Investments', { id, ts, from: P.account, amount: a, type: S.cfg.invTypes[0], name: note, to: P.to, remarks: '' })); }
   else if (P.act === 'back' && P.loan !== 'new') {
@@ -3586,8 +3688,11 @@ ACT.pdSave = async () => {
   if (p.payee) { const lbl = { exp: P.cat, lend: 'Lent', repay: 'Loan repay', trf: 'Transfer', inv: 'Invest', inc: 'Income', back: 'Got back', borrow: 'Borrowed', refund: 'Refund', cashback: 'Cashback', emi: 'EMI' }[P.act]; ops.push(payeeLearn(p.payee, { act: P.act, category: P.cat || '', loan: P.loan && P.loan !== 'new' ? P.loan : '', emi: P.act === 'emi' ? P.emi : '', label: lbl, note: note.trim() && note.trim() !== p.payee ? note.trim() : '', acc: P.account, to: ['trf', 'inv'].includes(P.act) ? P.to || '' : '' })); }
   ops.push(up('Pending', Object.assign({}, p, { status: 'done', done: id, account: P.account })));
   const pr = P.act === 'trf' && P.pair && S.pend.find(x => x.id === P.pair && x.status === 'new'); if (pr && P.to === pr.account) ops.push(up('Pending', Object.assign({}, pr, { status: 'done', done: id, account: pr.account })));
+  const undoDel = ops.filter(o => o.op === 'upsert' && !['Pending', 'Accounts', 'Loans', 'Reminders'].includes(o.sheet)).map(o => del(o.sheet, o.row.id));
+  const undoPend = [up('Pending', p)].concat(pr && P.to === pr.account ? [up('Pending', pr)] : []);
   commit(ops); if (P.act === 'trf') selfTidy(); buzz(10); pendNext();
-  if (P.act === 'exp' && P.splitOn && P.split.length) { const ex = S.exp.find(e => e.id === id); toast('Saved · friends owe you ' + fmtINR(r2(a - (ex ? ex.amount : 0)))); }
+  const msg = P.act === 'exp' && P.splitOn && P.split.length ? ('Saved · friends owe you ' + fmtINR(r2(a - (S.exp.find(e => e.id === id) ? S.exp.find(e => e.id === id).amount : 0)))) : 'Saved ✓';
+  toast(msg, 'Undo', () => { commit(undoDel.concat(undoPend)); render(); });
 };
 function pendNext() { render(); if (!pendNew().length) toast('All sorted ✓'); if (inboxCount().all) inboxSheet(); else shut(); }
 ACT.smsTry = () => openSheet('Test a bank SMS', `<div class="hint" style="margin-top:0">Paste a bank SMS. If it is a real payment it goes to your "to sort" list on the Expenses tab. OTPs and offers are ignored.</div><textarea id="smsTxt" rows="5" placeholder="Sent Rs.664.71 from XX1211 to MC DONALDS on 21-Oct-26…"></textarea><button class="btn big" data-act="smsGo">Read it</button><div id="smsOut"></div>`);
@@ -3827,7 +3932,7 @@ function drainSms() {
   try { L = JSON.parse(AND.takeSms() || '[]'); } catch (e) { return 0; }
   let n = 0, nr = 0; L.forEach(x => { try { const v = window.LedgerSms(x.raw, x.ts, x.from); if (v === 'rf') nr++; else if (v) n++; } catch (e) { } });
   if (nr && !n) { const r = U.rfNew; toast(nr === 1 && r ? '↩️ ' + rfName(r) + ' ' + inr(r.amount) + ' on its way · by ' + dLabel(r.by) : '↩️ ' + nr + ' refunds on their way', 'View', () => nr === 1 && r ? ACT.rfOpen({ dataset: { id: r.id } }) : refundsSheet()); bellBadge(); }
-  if (n) { pendFix(); cardPayTidy(); selfTidy(); emiTidy(); const cp = cardPays()[0], st = selfPairs()[0]; if (cp) toast('💳 Paid ' + cp.card + ' ' + inr(cp.amount) + '?', 'Confirm', () => ACT.pendOpen()); else if (st) toast('⇄ Moved ' + inr(st.amount) + ' to ' + st.to + '?', 'Confirm', () => ACT.pendOpen()); else if (pendNew().length) toast('📩 ' + n + ' new bank message' + (n > 1 ? 's' : '') + ' to sort', 'Open', () => ACT.pendOpen()); bellBadge(); if (U.tab === 'home') render(); }
+  if (n) { pendFix(); cardPayTidy(); selfTidy(); emiTidy(); autoTidy(); const cp = cardPays()[0], st = selfPairs()[0]; if (cp) toast('💳 Paid ' + cp.card + ' ' + inr(cp.amount) + '?', 'Confirm', () => ACT.pendOpen()); else if (st) toast('⇄ Moved ' + inr(st.amount) + ' to ' + st.to + '?', 'Confirm', () => ACT.pendOpen()); else if (pendNew().length) toast('📩 ' + n + ' new bank message' + (n > 1 ? 's' : '') + ' to sort', 'Open', () => ACT.pendOpen()); bellBadge(); if (U.tab === 'home') render(); }
   return n;
 }
 window.__ledgerSmsPing = () => drainSms();
@@ -3921,6 +4026,7 @@ function runAuto(silent) {
   });
   if (!ops.length) return 0;
   commit(ops);
+  if (made.length) autoTidy();
   if (made.length && !silent) toast('Auto-logged ' + made.length + ' bill' + (made.length > 1 ? 's' : '') + ' · ' + fmtINR(made.reduce((s2, o) => s2 + o.row.amount, 0)), 'Undo', () => { commit(made.map(o => del(o.sheet, o.row.id))); render(); });
   return made.length;
 }
@@ -5104,10 +5210,11 @@ ACT.nwSpan = el => { U.nwSpan = +el.dataset.v; const y = window.scrollY; render(
 ACT.tagOpen = el => {
   const t = el.dataset.v, list = S.exp.filter(e => myX(e) && tagsOf(e.remarks).includes(t)).sort((a, b) => b.ts.localeCompare(a.ts)), tot = sum(list);
   if (!list.length) return toast('No entries with ' + t);
-  const by = {}; list.forEach(e => by[e.category] = (by[e.category] || 0) + e.amount);
+  const by = {}, ids = new Set(list.map(e => e.id)); list.forEach(e => by[e.category] = (by[e.category] || 0) + e.amount);
+  const owedL = S.loan.filter(l => l.action === 'Lend' && (ids.has(l.ref) || tagsOf(l.remarks).includes(t))), owedTot = r2(owedL.reduce((s, l) => s + l.amount, 0));
   const a = list[list.length - 1].ts.slice(0, 10), b = list[0].ts.slice(0, 10), days = dayDiff(a, b) + 1;
-  openSheet(esc(t), `<div class="detail"><div class="ic big" style="background:var(--acc2)">🏷️</div><div class="dv">${inr(tot)}</div><div class="dt">${list.length} entr${list.length === 1 ? 'y' : 'ies'} · ${esc(a === b ? dLabel(a) : rLabel(a, b))}${days > 1 ? ' · ' + inr(tot / days) + '/day' : ''}</div></div>
-  <div class="kv" style="margin-bottom:12px">${Object.entries(by).sort((x, y) => y[1] - x[1]).map(([c, v]) => `<div><span>${cat(c).icon} ${esc(c)}</span><b>${inr(v)} <small class="mute">${Math.round(v / tot * 100)}%</small></b></div>`).join('')}</div>
+  openSheet(esc(t), `<div class="detail"><div class="ic big" style="background:var(--acc2)">🏷️</div><div class="dv">${inr(tot)}</div><div class="dt">${list.length} entr${list.length === 1 ? 'y' : 'ies'} · ${esc(a === b ? dLabel(a) : rLabel(a, b))}${days > 1 ? ' · ' + inr(tot / days) + '/day' : ''}${owedTot > 0 ? ' · friends owe ' + inr(owedTot) : ''}</div></div>
+  <div class="kv" style="margin-bottom:12px">${Object.entries(by).sort((x, y) => y[1] - x[1]).map(([c, v]) => `<div><span>${cat(c).icon} ${esc(c)}</span><b>${inr(v)} <small class="mute">${Math.round(v / tot * 100)}%</small></b></div>`).join('')}${owedTot > 0 ? `<div><span>👥 Friends' split share</span><b>${inr(owedTot)}</b></div>` : ''}</div>
   <div class="group">${list.map(expRow).join('')}</div><div class="hint">All-time total for this tag. Type ${esc(t)} in the Expenses search to see it month by month.</div>`, 'tall');
 };
 ACT.fRange = el => { U.f.range = el.dataset.v; if (U.f.range === 'custom' && !U.f.from) { U.f.from = addDays(today(), -29); U.f.to = today(); } render(); };
