@@ -442,11 +442,15 @@ html.kbd .nav,html.kbd .fab{display:none!important}
 .an-tip{display:flex;gap:10px;font-size:.8rem;line-height:1.45;padding:8px 0;border-bottom:1px solid var(--line)}.an-tip:last-child{border-bottom:0}.an-tip>span{font-size:1rem;line-height:1.2}.an-tip>div{min-width:0}
 .hk-al{display:flex;gap:10px;border-radius:14px;padding:11px 13px;margin:0 0 10px;font-size:.8rem;line-height:1.45;border:1px solid}.hk-al>div{min-width:0}.hk-al.ok{background:color-mix(in srgb,var(--green) 12%,transparent);border-color:color-mix(in srgb,var(--green) 35%,transparent)}.hk-al.warn{background:color-mix(in srgb,var(--amber) 12%,transparent);border-color:color-mix(in srgb,var(--amber) 35%,transparent)}.hk-al.bad{background:color-mix(in srgb,var(--red) 12%,transparent);border-color:color-mix(in srgb,var(--red) 40%,transparent)}
 .hk-pay{margin:12px 0 0}.hk-pay summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:2px}.hk-pay summary::-webkit-details-marker{display:none}.hk-pay summary b{font-size:.86rem}.hk-pay summary b::after{content:' ›';color:var(--mute)}.hk-pay[open] summary b::after{content:' ⌄'}.hk-pay summary small{font-size:.72rem;color:var(--mute);overflow-wrap:anywhere}
-.bk-pad{position:fixed;left:0;right:0;bottom:0;z-index:260;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.22);display:none}
+.bk-pad{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:260;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.22);display:none}
 .bk-pad.on{display:block}
+.bk-pad.min .bk-pad-grid{display:none}
 .bk-pad-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:.78rem;color:var(--mute)}
+.bk-pad.min .bk-pad-top{margin-bottom:0}
 .bk-pad-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:440px;margin:0 auto}
-.bk-pad-grid button{border:0;border-radius:14px;background:var(--soft);color:var(--ink);font:700 1.22rem/1 inherit;padding:14px 0;cursor:pointer;user-select:none;-webkit-user-select:none;transition:transform .08s,background .12s}
+.bk-pad-grid button{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:700 1.22rem/1 inherit;padding:14px 0;cursor:pointer;user-select:none;-webkit-user-select:none;transition:transform .08s,background .12s}
+[data-glass] .bk-pad-grid button{background:rgba(255,255,255,.88)}
+[data-glass][data-theme=dark] .bk-pad-grid button{background:#1C2030}
 .bk-pad-grid button:active{transform:scale(.95);background:var(--line)}
 .bk-pad-grid button.op{background:color-mix(in srgb,var(--acc) 16%,var(--soft));color:var(--acc);font-size:1.3rem}
 .bk-pad-grid button.done{background:var(--acc);color:#fff;font-size:.95rem}
@@ -571,7 +575,7 @@ const FEEDBACK = { url: 'https://script.google.com/macros/s/AKfycbySVWBIS19EnBmG
 const fbOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(FEEDBACK.url);
 const cloudOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(CLOUD.url) && /\.apps\.googleusercontent\.com$/.test(CLOUD.clientId);
 const APP_V = 8;
-const APP_BUILD = '2026-12-13 b35';
+const APP_BUILD = '2026-12-13 b36';
 const POS = new Set(['Add', 'Opening', 'Merge In', 'Move In']);
 const LUP = new Set(['Borrow', 'Lend', 'Opening']);
 const LACC = { Borrow: 1, Receive: 1, Lend: -1, Repay: -1 };
@@ -1140,7 +1144,7 @@ function fitTiles(root) {
   }));
 }
 function hideSheet() { document.documentElement.classList.remove('sh-on'); $('#scrim').classList.remove('open'); $('#sheet').classList.remove('open'); U.c = null; try { bellBadge(); } catch (e) { } }
-function shut() { if (sheetOpen()) { hideSheet(); U.extra = true; } }
+function shut() { if (window.__bkClosePad) window.__bkClosePad(true); if (sheetOpen()) { hideSheet(); U.extra = true; } }
 ACT.closeSheet = shut;
 window.addEventListener('popstate', () => { if ($('#tour')) { tourHide(); return; } if (wrapOpen()) { wrapHide(); return; } if (sheetOpen()) hideSheet(); else { U.extra = false; if (U.tab === 'settings' && U.sp) { U.sp = null; U.fresh = true; render(); window.scrollTo(0, 0); } } });
 /* swipe the sheet down (from its top bar) to close */
@@ -5936,7 +5940,7 @@ const canBio = () => { if (!AND) return false; if (U.bioOk == null) U.bioOk = !!
 function showLock(mode, kind, intro) {
   kind = kind || (mode === 'unlock' ? S.lock.type : 'pin');
   if (kind === 'device' && (!AND || (mode === 'unlock' && S.sec))) kind = S.sec ? S.sec.kind : 'pin';
-  U.pin = { mode, kind, val: '', first: '', seq: [] }; const L = $('#lock'); L.classList.remove('bye'); L.classList.toggle('intro', !!intro); L.hidden = false; drawLock();
+  if (window.__bkClosePad) window.__bkClosePad(true); U.pin = { mode, kind, val: '', first: '', seq: [] }; const L = $('#lock'); L.classList.remove('bye'); L.classList.toggle('intro', !!intro); L.hidden = false; drawLock();
   /* fingerprint first: the phone's fingerprint pop-up opens straight away; PIN / pattern stays underneath if you cancel */
   if (mode === 'unlock' && S.lock.bioFirst !== false && canBio()) bioAuto();
 }
@@ -6332,7 +6336,7 @@ setTimeout(() => { try { const v = AND && AND.justUpdated && AND.justUpdated(); 
 (() => {
   const pad = document.createElement('div');
   pad.id = 'bkPad'; pad.className = 'bk-pad';
-  pad.innerHTML = `<div class="bk-pad-top"><span>Brokeless keypad</span><div><button class="chip" id="bkSysKb" style="padding:3px 9px;font-size:.72rem">⌨️ Phone keyboard</button> <button class="chip" id="bkHide" style="padding:3px 9px;font-size:.72rem">Hide</button></div></div>
+  pad.innerHTML = `<div class="bk-pad-top"><span id="bkPadTitle">Brokeless keypad</span><div><button class="chip" id="bkSysKb" style="padding:3px 9px;font-size:.72rem">⌨️ Phone keyboard</button> <button class="chip" id="bkHide" style="padding:3px 9px;font-size:.72rem">Hide</button></div></div>
   <div class="bk-pad-grid">
     <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button class="op" data-k="+">+</button>
     <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button class="op" data-k="-">−</button>
@@ -6340,35 +6344,69 @@ setTimeout(() => { try { const v = AND && AND.justUpdated && AND.justUpdated(); 
     <button data-k=".">.</button><button data-k="0">0</button><button data-k="bs">⌫</button><button class="done" data-k="done">Done</button>
   </div>`;
   document.body.appendChild(pad);
-  let cur = null, sysMode = false;
+  let cur = null, sysMode = false, bsT = 0, bsI = 0, bsAll = 0, bsSkipClick = false;
+  const syncTop = () => {
+    $('#bkSysKb').textContent = sysMode ? '🔢 App keypad' : '⌨️ Phone keyboard';
+    $('#bkPadTitle').textContent = sysMode ? 'Phone keyboard active' : 'Brokeless keypad';
+    pad.classList.toggle('min', sysMode);
+  };
   const openPad = inp => {
-    if (sysMode) return;
-    cur = inp; inp.setAttribute('inputmode', 'none');
+    if (!$('#lock').hidden || !sheetOpen()) return;
+    cur = inp;
+    inp.setAttribute('inputmode', sysMode ? 'decimal' : 'none');
+    syncTop();
     pad.classList.add('on');
     setTimeout(() => { try { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } }, 60);
   };
-  const closePad = () => { pad.classList.remove('on'); cur = null; };
+  const closePad = resetSys => {
+    pad.classList.remove('on', 'min');
+    if (resetSys) { sysMode = false; syncTop(); }
+    cur = null;
+  };
+  window.__bkClosePad = closePad;
   document.addEventListener('focusin', e => {
     const t = e.target;
     if (t && t.matches && t.matches('.amtbox input')) openPad(t);
-    else if (t && !t.closest('#bkPad')) closePad();
+    else if (t && !t.closest('#bkPad')) closePad(false);
   });
   document.addEventListener('click', e => {
-    if (pad.classList.contains('on') && !e.target.closest('#bkPad') && !(e.target.matches && e.target.matches('.amtbox input'))) closePad();
+    if (pad.classList.contains('on') && !e.target.closest('#bkPad') && !(e.target.matches && e.target.matches('.amtbox input'))) closePad(false);
   });
-  $('#bkHide').onclick = () => { if (cur) cur.blur(); closePad(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) closePad(true); });
+  $('#bkHide').onclick = () => { if (cur) cur.blur(); closePad(true); };
   $('#bkSysKb').onclick = () => {
     sysMode = !sysMode;
-    $('#bkSysKb').textContent = sysMode ? '🔢 App keypad' : '⌨️ Phone keyboard';
-    if (cur) { cur.setAttribute('inputmode', sysMode ? 'decimal' : 'none'); if (sysMode) { pad.classList.remove('on'); cur.focus(); } else openPad(cur); }
+    syncTop();
+    if (cur) {
+      cur.setAttribute('inputmode', sysMode ? 'decimal' : 'none');
+      cur.focus();
+    }
   };
+  const doBs = clearAll => {
+    if (!cur) return;
+    cur.value = clearAll ? '' : cur.value.slice(0, -1);
+    amtFmt(cur);
+    if (cur.dataset.in && IN[cur.dataset.in]) IN[cur.dataset.in](cur);
+  };
+  const stopBs = () => { clearTimeout(bsT); clearTimeout(bsAll); clearInterval(bsI); bsT = bsAll = bsI = 0; };
+  const bsBtn = pad.querySelector('button[data-k="bs"]');
+  bsBtn.addEventListener('pointerdown', () => {
+    stopBs(); bsSkipClick = false;
+    bsT = setTimeout(() => {
+      bsSkipClick = true;
+      bsI = setInterval(() => { if (!cur || !cur.value) { stopBs(); return; } doBs(false); buzz(3); }, 55);
+    }, 300);
+    bsAll = setTimeout(() => { stopBs(); doBs(true); buzz(10); }, 750);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bsBtn.addEventListener(ev, stopBs));
   pad.addEventListener('click', e => {
     const b = e.target.closest('button[data-k]'); if (!b || !cur) return;
-    e.preventDefault(); buzz(5);
+    e.preventDefault();
     const k = b.dataset.k;
-    if (k === 'done') { const eq = parseAmt(cur.value); if (eq > 0 && /[+\-]/.test(cur.value)) { cur.value = eq; amtFmt(cur); } if (cur.dataset.in && IN[cur.dataset.in]) IN[cur.dataset.in](cur); closePad(); cur.blur(); return; }
+    if (k === 'bs') { if (bsSkipClick) { bsSkipClick = false; return; } buzz(5); doBs(false); return; }
+    buzz(5);
+    if (k === 'done') { const eq = parseAmt(cur.value); if (eq > 0 && /[+\-]/.test(cur.value)) { cur.value = eq; amtFmt(cur); } if (cur.dataset.in && IN[cur.dataset.in]) IN[cur.dataset.in](cur); closePad(true); cur.blur(); return; }
     if (k === '=') { const eq = parseAmt(cur.value); if (eq > 0) { cur.value = eq; amtFmt(cur); } }
-    else if (k === 'bs') { cur.value = cur.value.slice(0, -1); amtFmt(cur); }
     else if (k === '+' || k === '-') {
       const v = cur.value.trim();
       if (!v) { if (k === '-') cur.value = '-'; }
