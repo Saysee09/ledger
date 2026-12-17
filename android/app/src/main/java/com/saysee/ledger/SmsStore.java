@@ -27,7 +27,9 @@ public final class SmsStore {
 
     private static final Pattern AMOUNT = Pattern.compile("(?:rs\\.?|inr|₹)\\s*([\\d,]+(?:\\.\\d{1,2})?)", Pattern.CASE_INSENSITIVE);
     private static final Pattern MONEY_WORD = Pattern.compile("\\b(debited|credited|spent|sent|withdrawn|received|paid|deducted|refund(?:ed|s)?|deposited|purchase|txn|cash ?back|reversal|reversed|emi|converted)\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern SKIP = Pattern.compile("\\b(otp|one[- ]time password|verification code|passcode|cvv)\\b|pre-?approved|apply now|\\boffer\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SKIP_HARD = Pattern.compile("\\b(otp|one[- ]time password|verification code|passcode|cvv)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SKIP_PROMO = Pattern.compile("pre-?approved|apply now|\\boffer\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern STRONG_TXN = Pattern.compile("\\b(debited|credited|spent|withdrawn|deducted|paid\\s+(?:to|at|via)|txn|upi|neft|imps|rtgs|avl\\.?\\s*bal|available\\s+bal)\\b", Pattern.CASE_INSENSITIVE);
     /* personal numbers (+91XXXXXXXXXX / 10 digits) are skipped; banks send from IDs like AX-KOTAKB */
     private static final Pattern PERSON = Pattern.compile("^\\+?\\d{10,13}$");
 
@@ -37,8 +39,41 @@ public final class SmsStore {
     static boolean looksFinancial(String sender, String body) {
         if (body == null || body.length() < 20) return false;
         if (sender != null && PERSON.matcher(sender.replace(" ", "")).matches()) return false;
-        if (SKIP.matcher(body).find()) return false;
+        if (SKIP_HARD.matcher(body).find()) return false;
+        /* Banks often append promo footers ("pre-approved offer") to real debit/credit alerts; keep them if a strong txn verb is present. */
+        if (SKIP_PROMO.matcher(body).find() && !STRONG_TXN.matcher(body).find()) return false;
         return AMOUNT.matcher(body).find() && MONEY_WORD.matcher(body).find();
+    }
+
+    /** Formats a numeric string with Indian comma grouping (e.g. 100000 -> 1,00,000, 125450.50 -> 1,25,450.50). */
+    static String formatINR(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        String clean = raw.replace(",", "").trim();
+        String intPart = clean;
+        String decPart = "";
+        int dot = clean.indexOf('.');
+        if (dot >= 0) {
+            intPart = clean.substring(0, dot);
+            decPart = clean.substring(dot);
+            if (decPart.equals(".00") || decPart.equals(".0")) decPart = "";
+        }
+        int len = intPart.length();
+        if (len <= 3) return intPart + decPart;
+        String last3 = intPart.substring(len - 3);
+        String rest = intPart.substring(0, len - 3);
+        StringBuilder sb = new StringBuilder();
+        int rLen = rest.length();
+        int rem = rLen % 2;
+        if (rem > 0) {
+            sb.append(rest, 0, rem);
+            if (rLen > rem) sb.append(',');
+        }
+        for (int i = rem; i < rLen; i += 2) {
+            sb.append(rest, i, i + 2);
+            if (i + 2 < rLen) sb.append(',');
+        }
+        sb.append(',').append(last3).append(decPart);
+        return sb.toString();
     }
 
     /** last SMS this phone handed to Ledger, for the status line in Settings → Phone app */
@@ -91,7 +126,7 @@ public final class SmsStore {
         }
         String amt = "";
         Matcher m = AMOUNT.matcher(body);
-        if (m.find()) amt = "₹" + m.group(1) + " ";
+        if (m.find()) amt = "₹" + formatINR(m.group(1)) + " ";
         boolean in = Pattern.compile("\\b(credited|received|deposited|refund|cash ?back)", Pattern.CASE_INSENSITIVE).matcher(body).find()
                 && !Pattern.compile("\\b(debited|spent|sent)\\b", Pattern.CASE_INSENSITIVE).matcher(body).find();
         /* "refund of Rs 400 initiated, will reflect in 5-7 days": money not here yet, so it goes to the Refunds list, not "to sort" */

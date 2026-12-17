@@ -23,7 +23,7 @@ import java.nio.charset.StandardCharsets;
 final class UpdateChecker {
     private static final String API = "https://api.github.com/repos/Saysee09/ledger/releases?per_page=15";
     static final String PREFS = "ledger_update";
-    static final String CHANNEL = "app_updates_pop"; /* high importance: pops up on screen. Old silent channel "app_updates" is removed */
+    static final String CHANNEL = "app_updates_pop_v2"; /* high importance + vibration + status category: reliably pops up on One UI / Android 14+ */
 
     private UpdateChecker() { }
 
@@ -138,9 +138,12 @@ final class UpdateChecker {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null || !nm.areNotificationsEnabled()) return;
         try { if (nm.getNotificationChannel("app_updates") != null) nm.deleteNotificationChannel("app_updates"); } catch (Exception ignored) { }
+        try { if (nm.getNotificationChannel("app_updates_pop") != null) nm.deleteNotificationChannel("app_updates_pop"); } catch (Exception ignored) { }
         if (nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("When a new version of Brokeless is ready to install");
+            ch.enableVibration(true);
+            ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
             nm.createNotificationChannel(ch);
         }
         Intent open = new Intent(c, MainActivity.class).setAction("ledger.widget.update").putExtra(Widgets.EXTRA, "update")
@@ -154,7 +157,9 @@ final class UpdateChecker {
                 .setContentText(first.isEmpty() ? "See what's new" : first)
                 .setAutoCancel(true)
                 .setContentIntent(pi)
-                .setCategory(android.app.Notification.CATEGORY_RECOMMENDATION)
+                .setCategory(android.app.Notification.CATEGORY_STATUS)
+                .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
+                .setDefaults(android.app.Notification.DEFAULT_ALL)
                 .build();
         nm.notify(2001, n);
         if (again) p.edit().putBoolean("reminded", true).apply();

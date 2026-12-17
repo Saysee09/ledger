@@ -90,6 +90,7 @@ public class MainActivity extends AppCompatActivity {
     private String widgetAction;
     private File pendingApk;
     private ValueCallback<Uri[]> fileCb;
+    private long lastBackMs = 0L;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private final ActivityResultLauncher<Intent> filePicker = registerForActivityResult(
@@ -144,6 +145,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(saved);
         dropOldScreens();
         openPending = getIntent() != null && getIntent().getBooleanExtra(EXTRA_PENDING, false);
+        if (handleShareIntent(getIntent())) openPending = true;
         widgetAction = getIntent() != null ? getIntent().getStringExtra(Widgets.EXTRA) : null;
         if (getIntent() != null && ACTION_INSTALL.equals(getIntent().getAction())) { final Intent st = getIntent(); ui.postDelayed(() -> installStatus(st), 800); }
         web = new WebView(this);
@@ -222,8 +224,18 @@ public class MainActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (web.canGoBack()) web.goBack();
-                else finish();
+                if (web == null) { finish(); return; }
+                web.evaluateJavascript("(function(){try{return window.__ledgerBack?String(window.__ledgerBack()):'fallback';}catch(e){return 'fallback';}})()", val -> {
+                    if ("\"handled\"".equals(val) || "\"locked\"".equals(val)) return;
+                    if ("\"fallback\"".equals(val) && web.canGoBack()) { web.goBack(); return; }
+                    long now = System.currentTimeMillis();
+                    if (now - lastBackMs < 2000L) {
+                        finish();
+                    } else {
+                        lastBackMs = now;
+                        android.widget.Toast.makeText(MainActivity.this, "Press back again to exit", android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                });
             }
         });
 
@@ -344,10 +356,25 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /** Handles text shared from Messages/WhatsApp via Android's Share sheet and queues it for sorting. */
+    private boolean handleShareIntent(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return false;
+        String type = intent.getType();
+        if (type == null || !type.startsWith("text/")) return false;
+        String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+        if (text == null || text.trim().isEmpty()) return false;
+        SmsStore.add(this, text.trim(), SmsStore.now(), "Shared");
+        return true;
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent != null && ACTION_INSTALL.equals(intent.getAction())) { installStatus(intent); return; }
+        if (handleShareIntent(intent)) {
+            js("window.__ledgerOpenPending&&__ledgerOpenPending()");
+            return;
+        }
         if (intent != null && intent.getBooleanExtra(EXTRA_PENDING, false))
             js("window.__ledgerOpenPending&&__ledgerOpenPending()");
         String w = intent != null ? intent.getStringExtra(Widgets.EXTRA) : null;
