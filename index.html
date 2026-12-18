@@ -33,7 +33,7 @@ html[data-glass]::before{content:'';position:fixed;inset:-2px;z-index:-1;pointer
 /* FULL BLUR (data-glass=full): real frosted glass on every card, for fast phones */
 [data-glass=full] .card,[data-glass=full] #view .group,[data-glass=full] .hero,[data-glass=full] .alert{backdrop-filter:blur(18px) saturate(170%);-webkit-backdrop-filter:blur(18px) saturate(170%)}
 [data-glass] .chip,[data-glass] .iconbtn,[data-glass] .sync{background:color-mix(in srgb,var(--card) 80%,transparent)}
-[data-glass] .chip.on,[data-glass] .sheet .chip.on{background:var(--ink);color:var(--bg)}
+[data-glass] .chip.on,[data-glass] .sheet .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:0 4px 12px color-mix(in srgb,var(--ink) 22%,transparent)}
 [data-glass] .strip .acard{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 6px rgba(20,16,80,.06)}
 [data-glass="1"] header.top{background:color-mix(in srgb,var(--bg) 74%,transparent);margin:0 -16px;padding-left:18px;padding-right:18px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 [data-glass=full] header.top{background:linear-gradient(color-mix(in srgb,var(--bg) 86%,transparent) 62%,transparent);margin:0 -16px;padding-left:18px;padding-right:18px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
@@ -196,9 +196,11 @@ input::placeholder{color:var(--faint)}
 select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23A6ABBA' stroke-width='2'/></svg>");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px}
 input[type=checkbox]{width:22px;height:22px;appearance:auto;-webkit-appearance:auto;accent-color:var(--acc);flex:0 0 auto}
 .lbl{font-size:.7rem;font-weight:800;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .grid2>*{min-width:0}
-input[type=date],input[type=month],input[type=time]{min-width:0;max-width:100%}
+input[type=date],input[type=month],input[type=time]{min-width:0;width:100%;max-width:100%;box-sizing:border-box;font-size:.86rem;padding-left:8px;padding-right:6px}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+input[type=date]::-webkit-calendar-picker-indicator{margin-left:2px;padding:0}
 .sh-body{overflow-x:hidden}
 @media (max-width:380px){.grid2.st{grid-template-columns:1fr}}
 .btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:50px;border-radius:16px;background:var(--acc);color:#fff;font-weight:800;font-size:.95rem;margin-top:10px;padding:0 16px;transition:transform .1s}
@@ -427,7 +429,7 @@ html.kbd .nav,html.kbd .fab{display:none!important}
 .recc .srow small{white-space:normal}.recc .btn.sm{padding:0 12px;flex:0 0 auto}
 .stackbar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--soft);gap:2px}.stackbar i{display:block;height:100%}
 .accgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.accgrid .acard{flex:none;width:auto}
-.freeline{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 12px;font:inherit;color:var(--ink);text-align:left}.freeline small{color:var(--acc);font-weight:700;white-space:nowrap}
+.freeline{width:100%;display:flex;flex-direction:column;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 12px;font:inherit;color:var(--ink);text-align:left;box-sizing:border-box}.fl-row{width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}.fl-lbl{font-size:.82rem;font-weight:600;color:var(--mut);white-space:nowrap}.fl-amt{font-size:1.25rem;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.fl-res{font-size:.76rem;color:var(--mut);font-weight:600;text-align:right;overflow-wrap:anywhere}.freeline small{color:var(--acc);font-weight:700;font-size:.8rem;white-space:nowrap}
 .sh-foot{flex:0 0 auto;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .a-bar{display:flex;gap:8px;align-items:flex-end;margin:0}
 .a-bar textarea{flex:1;min-width:0;display:block;min-height:48px;max-height:132px;resize:none;overflow-y:auto;background:var(--soft);border:1.5px solid transparent;border-radius:14px;padding:12px 14px;font:inherit;font-size:16px;line-height:1.35;color:var(--ink);-webkit-appearance:none;appearance:none}
@@ -454,6 +456,7 @@ html.kbd .nav,html.kbd .fab{display:none!important}
 .bk-pad-grid button:active{transform:scale(.95);background:var(--line)}
 .bk-pad-grid button.op{background:color-mix(in srgb,var(--acc) 16%,var(--soft));color:var(--acc);font-size:1.3rem}
 .bk-pad-grid button.done{background:var(--acc);color:#fff;font-size:.95rem}
+body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable=true],.selectable{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
 </style>
 </head>
 <body>
@@ -498,7 +501,7 @@ const fmtINR = (n, c) => {
   n = r2(n); const a = Math.abs(n); let s;
   /* short form, Indian style: 950 · 4.5K · 40K · 1.25L · 2.5Cr (thresholds checked after rounding, so 99,999 is 1L, never 100K) */
   const k = c === 1 || c === true, trim = x => x.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
-  if (k && a >= 99500) { if (a >= 9999500) s = trim((a / 1e7).toFixed(2)) + 'Cr'; else s = trim((a / 1e5).toFixed(2)) + 'L'; }
+  if (k && a >= 99500) { if (a >= 9999500) s = (a / 1e7).toFixed(2) + 'Cr'; else s = (a / 1e5).toFixed(2) + 'L'; }
   else if (k && a >= 999.5) s = trim((a / 1e3).toFixed(a >= 9950 ? 0 : 1)) + 'K';
   else s = (c === 'x' ? a : Math.round(a)).toLocaleString('en-IN', { maximumFractionDigits: c === 'x' ? 2 : 0 }); /* totals in whole rupees; 'x' = exact (single entries, bank matching) */
   return (n < 0 ? '−' : '') + '₹' + s;
@@ -575,7 +578,7 @@ const FEEDBACK = { url: 'https://script.google.com/macros/s/AKfycbySVWBIS19EnBmG
 const fbOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(FEEDBACK.url);
 const cloudOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(CLOUD.url) && /\.apps\.googleusercontent\.com$/.test(CLOUD.clientId);
 const APP_V = 8;
-const APP_BUILD = '2026-12-17 b41';
+const APP_BUILD = '2026-12-18 b42';
 const POS = new Set(['Add', 'Opening', 'Merge In', 'Move In']);
 const LUP = new Set(['Borrow', 'Lend', 'Opening']);
 const LACC = { Borrow: 1, Receive: 1, Lend: -1, Repay: -1 };
@@ -1603,7 +1606,7 @@ function renderHome() {
   if (emiAmt) h += `<div class="hs">+ EMIs paid <b>${inr(emiAmt)}</b></div>`;
   h += `</div>` + wrapCard();
   /* accounts moved to Money → Accounts; one quiet line here */
-  { const hs = live(a => a.type !== 'investment' && mineA(a) && holderType(a)), gTot = r2(hs.reduce((s2, a) => s2 + (C.held[a.name] || 0), 0)), spTot = r2(hs.reduce((s2, a) => s2 + surplusOf(a.name), 0)), resTxt = [gTot > 0 ? inr(gTot, 1) + ' goals' : '', spTot > 0 ? inr(spTot, 1) + ' surplus' : ''].filter(Boolean).join(' · '); h += `<button class="freeline" data-act="goAcc"><span>💰 Free to spend <b>${inrS(freeTotal())}</b></span><small>${resTxt ? resTxt + ' · ' : ''}Accounts ›</small></button>`; }
+  { const hs = live(a => a.type !== 'investment' && mineA(a) && holderType(a)), gTot = r2(hs.reduce((s2, a) => s2 + (C.held[a.name] || 0), 0)), spTot = r2(hs.reduce((s2, a) => s2 + surplusOf(a.name), 0)), resTxt = [gTot > 0 ? inr(gTot, 1) + ' goals' : '', spTot > 0 ? inr(spTot, 1) + ' surplus' : ''].filter(Boolean).join(' · '); h += `<button class="freeline" data-act="goAcc"><div class="fl-row"><span class="fl-lbl">💰 Free to spend</span><small>Accounts ›</small></div><div class="fl-row"><b class="fl-amt">${inrS(freeTotal())}</b>${resTxt ? `<span class="fl-res">${resTxt}</span>` : ''}</div></button>`; }
   h += '<div id="ibxChip">' + inboxChip() + '</div>';
   h += `<div class="search"><input type="search" placeholder="🔍 Search · uber >200 · food oct · 5 nov" value="${esc(U.q)}" data-in="q" enterkeyhint="search"></div>`;
   h += `<div class="chips">${[{ name: 'all', label: 'All' }].concat(visCats()).map(c => `<button class="chip ${U.cat === c.name ? 'on' : ''}" data-act="catF" data-v="${esc(c.name)}">${c.label || c.icon + ' ' + esc(c.name)}</button>`).join('')}</div>`;
@@ -1761,7 +1764,7 @@ function entrySheet(sheet, id) {
   openSheet('', `<div class="detail"><div class="ic big" style="background:${color}1f">${icon}</div><div class="dv">${inrX(Math.abs(e.amount))}</div><div class="dt">${esc(title)}</div></div>
   <div class="kv">${rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}${e.photo ? (String(e.photo).startsWith('local:') ? `<div><span>Bill photo</span><button class="btn sm sec" data-act="viewLocalPhoto" data-id="${esc(e.photo.slice(6))}" data-t="${esc(title)}">📷 View photo</button></div>` : `<div><span>Bill photo</span><a href="${esc(e.photo)}" target="_blank" rel="noopener">View 📎</a></div>`) : ''}</div>
   ${linked || (sheet === 'Expenses' && e.mine) ? `<div class="hint">🔗 ${split && e.mine ? 'Split bill: deleting also removes what friends owe and what you owe ' + esc(e.account) + '.' : e.mine ? 'Deleting also removes what you owe ' + esc(e.account) + ' for it.' : split ? 'Split bill: tap <b>Edit split</b> to change shares, or Delete to remove all.' : 'Linked entry: deleting removes the linked goal / loan entry too.'}</div>` : ''}
-  <div class="btns">${editable ? `<button class="btn sec" data-act="editEntry" data-s="${sheet}" data-id="${esc(id)}">✏️ Edit</button><button class="btn sec" data-act="dupEntry" data-s="${sheet}" data-id="${esc(id)}">↻ Repeat</button>` : ''}${sheet === 'Expenses' && !isRf ? `<button class="btn sec" data-act="splitEntry" data-id="${esc(id)}">👥 ${split ? 'Edit split' : 'Split this'}</button>${!split ? `<button class="btn sec" data-act="mergeSplit" data-id="${esc(id)}">🔗 Merge & split</button>` : ''}` : ''}${logEd ? `<button class="btn sec" data-act="logEdit" data-s="${sheet}" data-id="${esc(id)}">✏️ Edit</button>` : ''}</div>
+  <div class="btns">${editable ? `<button class="btn sec" data-act="editEntry" data-s="${sheet}" data-id="${esc(id)}">✏️ Edit</button><button class="btn sec" data-act="dupEntry" data-s="${sheet}" data-id="${esc(id)}">↻ Repeat</button>` : ''}${sheet === 'Expenses' && !isRf ? `<button class="btn sec" data-act="splitEntry" data-id="${esc(id)}">👥 ${split ? 'Edit split' : 'Split this'}</button>${!split ? `<button class="btn sec" data-act="forSomeEntry" data-id="${esc(id)}">🤝 Paid for someone</button><button class="btn sec" data-act="mergeSplit" data-id="${esc(id)}">🔗 Merge & split</button>` : ''}` : ''}${logEd ? `<button class="btn sec" data-act="logEdit" data-s="${sheet}" data-id="${esc(id)}">✏️ Edit</button>` : ''}</div>
   ${onEmi ? `<button class="btn sec" data-act="emiEdit" data-id="${esc(onEmi.id)}">📆 See the EMI</button>` : sheet === 'Expenses' && !isRf && !split && e.amount >= 500 && (acc(e.account) || {}).type === 'card' ? `<button class="btn sec" data-act="emiConv" data-id="${esc(id)}">📆 Turn into EMI</button>` : ''}
   ${sheet === 'Expenses' && !isRf && e.amount > 0 && !rfOf.some(r => ['waiting', 'late'].includes(rfState(r))) ? `<button class="btn sec" data-act="rfFromExp" data-id="${esc(id)}">↩️ I'm expecting a refund for this</button>` : ''}${rfOf.length ? `<button class="btn sec" data-act="rfOpen" data-id="${esc(rfOf[0].id)}">↩️ See the refund</button>` : ''}
   <button class="btn dng" data-act="delEntry" data-s="${sheet}" data-id="${esc(id)}">Delete</button>`);
@@ -1772,6 +1775,7 @@ ACT.editEntry = el => {
   compose(COLL[s0], id0);
 };
 ACT.splitEntry = el => { compose('exp', el.dataset.id); if (U.c && !U.c.splitOn) ACT.splitT(); };
+ACT.forSomeEntry = el => { compose('exp', el.dataset.id); if (U.c) { U.c.splitOn = false; U.c.splitMe = false; ACT.forSomeone(); } };
 /* edit EMI, goal and loan entries. Linked groups (goal spend / move / merge) keep amount and date in step. */
 function logGroup(sheet, e) {
   if (!e.ref) return [[sheet, e]];
@@ -3933,7 +3937,7 @@ function pendForm() {
       else h += `<div class="hint">🎁 Logged as income · Cashback</div>`;
     }
     if (P.act === 'exp') { h += `<div class="lbl">Category</div><div class="chips wrap">${visCats().map(c => chip('cat', c.name, c.icon + ' ' + esc(c.name))).join('')}</div>`;
-      h += `<div class="chips wrap" style="margin-top:10px"><button class="chip ${P.splitOn ? 'on' : ''}" data-act="pdSplitT">👥 Split bill</button>${S.url && S.key ? `<button class="chip ${P.photo ? 'on' : ''}" data-act="pdPhotoPick">📷 ${P.photo ? 'Photo added ✓' : 'Add bill photo'}</button><input type="file" accept="image/*" id="pdPhoto" hidden>` : ''}</div>${pdSplitHtml(P, p)}`;
+      h += `<div class="chips wrap" style="margin-top:10px"><button class="chip ${P.splitOn && P.splitMe !== false ? 'on' : ''}" data-act="pdSplitT">👥 Split bill</button><button class="chip ${P.splitOn && P.splitMe === false ? 'on' : ''}" data-act="pdForSomeone">🤝 Paid for someone</button>${S.url && S.key ? `<button class="chip ${P.photo ? 'on' : ''}" data-act="pdPhotoPick">📷 ${P.photo ? 'Photo added ✓' : 'Add bill photo'}</button><input type="file" accept="image/*" id="pdPhoto" hidden>` : ''}</div>${pdSplitHtml(P, p)}`;
       const rm = P.rem && S.rem.find(r => r.id === P.rem); if (rm) { const diffAmt = Math.abs(remAmt(rm) - curAmt) > 0.01; h += `<div class="box" style="border-color:color-mix(in srgb,var(--green) 35%,var(--line));margin-top:8px"><div class="hint green" style="margin:0">🔁 Matches subscription <b>${esc(rm.name)}</b> (${inr(remAmt(rm))}) · approving marks it paid & moves next due to <b>${dLabel(nextAfter(rm.next, rm.every, rm.unit))}</b></div>${diffAmt ? `<label class="check" style="margin-top:6px"><input type="checkbox" data-in="pdRemUpd" ${P.remUpdAmt !== false ? 'checked' : ''}> Update ${esc(rm.name)} plan amount to <b>${inr(curAmt)}</b> for future months</label>` : ''}</div>`; } }
     if (['lend', 'repay', 'back', 'borrow'].includes(P.act)) { const dir = ['lend', 'back'].includes(P.act) ? 'owed' : 'owe', ls = S.loans.filter(l => !l.archived && l.dir === dir);
       if (P.act === 'back') {
@@ -3981,7 +3985,8 @@ function pdSplitHtml(P, p) {
   else sumLine = me ? `Total ${inr(curAmt)} ÷ ${m.div} → your expense <b>${inr(m.my)}</b>${st ? ' (incl. rounding)' : ''} · each friend owes you <b>${inr(m.share)}</b>` : `Total ${inr(curAmt)} ÷ ${m.div} (you're excluded) → your expense <b>₹0</b> · each friend owes you <b>${inr(m.share)}</b>`;
   return `<div class="box"><div class="chips wrap" style="margin-top:8px"><button class="chip ${me ? 'on' : ''}" data-act="pdSplitMe">${me ? '✓ Include me' : 'Exclude me (all owed)'}</button><button class="chip ${!cust ? 'on' : ''}" data-act="pdSplitMode" data-v="eq">Equal</button><button class="chip ${cust ? 'on' : ''}" data-act="pdSplitMode" data-v="cust">Custom ₹</button></div>${!cust ? `<div class="chips wrap" style="margin-top:6px"><button class="chip ${!st ? 'on' : ''}" data-act="pdSplitRound" data-v="0">Exact</button><button class="chip ${st === 5 ? 'on' : ''}" data-act="pdSplitRound" data-v="5">Round ₹5</button><button class="chip ${st === 10 ? 'on' : ''}" data-act="pdSplitRound" data-v="10">Round ₹10</button></div>` : ''}${splitGroupChips('pdSp', P.splitGrp, P.split.length >= 2, P.grpSaving)}<div class="lbl" style="margin-top:8px">${cust ? 'Custom split with' : 'Split equally with'}${P.splitGrp ? ' · ' + esc(P.splitGrp) : ''}</div><div class="chips wrap">${splitNamesFor(P.split, P.splitGrp).map(x => `<button class="chip ${P.split.includes(x) ? 'on' : ''}" data-act="pdSplitP" data-v="${esc(x)}">${esc(x)}</button>`).join('') || '<span class="hint" style="margin:0">Add the friends you paid for 👇</span>'}</div><div class="addrow"><input id="pdSpName" placeholder="Friend's name" data-enter="1" autocomplete="off"><button class="btn sm" data-act="pdSplitAdd">Add</button></div>${cust && n ? `<div style="margin-top:8px">${P.split.map(nm => `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 0"><span style="font-size:.86rem;font-weight:700;flex:1">${esc(nm)}</span><button class="chip ${(+P.splitAmts[nm] || 0) === 0 ? 'on' : ''}" data-act="pdSpOnMe" data-n="${esc(nm)}" style="padding:4px 8px;font-size:.74rem">On me</button><input inputmode="decimal" class="pd-sca" data-n="${esc(nm)}" data-in="pdSpCust" data-enter="1" value="${P.splitAmts[nm] || 0}" style="width:86px;text-align:right;padding:7px 10px"></div>`).join('')}</div>` : ''}<div class="hint" id="pdSplitSum">${sumLine}</div></div>`;
 }
-ACT.pdSplitT = () => { U.pd.splitOn = !U.pd.splitOn; pdRe(); };
+ACT.pdSplitT = () => { if (U.pd.splitOn && U.pd.splitMe !== false) U.pd.splitOn = false; else { U.pd.splitOn = true; U.pd.splitMe = true; U.pd.splitAmts = {}; } pdRe(); };
+ACT.pdForSomeone = () => { if (U.pd.splitOn && U.pd.splitMe === false) U.pd.splitOn = false; else { U.pd.splitOn = true; U.pd.splitMe = false; U.pd.splitAmts = {}; } pdRe(); };
 ACT.pdSplitMe = () => { U.pd.splitMe = U.pd.splitMe === false; U.pd.splitAmts = {}; pdRe(); };
 ACT.pdSplitMode = el => { U.pd.splitMode = el.dataset.v; U.pd.splitAmts = {}; pdRe(); };
 ACT.pdSplitRound = el => { U.pd.splitStep = +el.dataset.v || 0; pdRe(); };
@@ -4766,7 +4771,7 @@ function autoPlanView() {
   const fr = freeTotal();
   let h = `<div class="card"><h2>Plan for ${mLabel(pm)} <small>projection only</small></h2>
   <div class="grid2"><div><div class="lbl" style="margin-top:0">Next salary ₹</div><input id="plSal" inputmode="decimal" autocomplete="off" data-in="plSal" value="${esc(P.salary == null ? '' : P.salary)}" placeholder="e.g. 45000"></div><div><div class="lbl" style="margin-top:0">Salary date</div><input type="date" data-in="plDate" value="${P.date}"></div></div>
-  <div class="chips" style="margin-top:8px">${sal ? `<button class="chip" data-act="plFill" data-v="${sal.amount}">💰 Last salary <small>${inr(sal.amount)}</small></button>` : ''}<button class="chip" data-act="plFill" data-v="${Math.max(0, Math.round(fr))}">👛 Free now <small>${inr(fr)}</small></button></div>
+  <div class="chips wrap" style="margin-top:8px">${sal ? `<button class="chip" data-act="plFill" data-v="${sal.amount}">💰 Last salary <small>${inr(sal.amount)}</small></button>` : ''}<button class="chip" data-act="plFill" data-v="${Math.max(0, Math.round(fr))}">👛 Free now <small>${inr(fr)}</small></button></div>
   <div class="lbl">Save first</div>
   <input type="range" id="plR" min="0" max="100" step="1" value="${Math.round(svPct(P))}" data-in="plSv" data-k="r" class="rng">
   <div class="grid2" style="margin-top:8px"><div><div class="lbl" style="margin-top:0">% of salary</div><input id="plN" inputmode="decimal" data-in="plSv" data-k="n" value="${Math.round(svPct(P) * 10) / 10}"></div><div><div class="lbl" style="margin-top:0">Or amount ₹</div><input id="plA" inputmode="decimal" data-in="plSv" data-k="a" value="${P.salary ? Math.round(svAmt(P)) : ''}" placeholder="e.g. 40000"></div></div>
@@ -4854,7 +4859,7 @@ function planEditor() {
   return `<div class="card"><h2>${E.id ? 'Edit plan' : 'New plan'} <small><button data-act="pnBack" style="color:var(--acc);font-weight:800">‹ All plans</button></small></h2>
   <div class="lbl" style="margin-top:0">Plan name</div><input data-in="pnF" data-k="name" value="${esc(E.name)}" placeholder="e.g. November Plan">
   <div class="grid2"><div><div class="lbl">Salary received ₹</div><input id="pnSal" inputmode="decimal" data-in="pnF" data-k="salary" value="${esc(E.salary || '')}" placeholder="e.g. 80000"></div><div><div class="lbl">For month</div><input type="month" data-in="pnF" data-k="month" value="${esc(E.month || ym())}"></div></div>
-  <div class="chips" style="margin-top:8px">${sal ? `<button class="chip" data-act="pnSalFill" data-v="${sal.amount}">💰 Last salary <small>${inr(sal.amount)}</small></button>` : ''}<button class="chip" data-act="pnSalFill" data-v="${Math.max(0, Math.round(fr))}">👛 Free now <small>${inr(fr)}</small></button></div></div>
+  <div class="chips wrap" style="margin-top:8px">${sal ? `<button class="chip" data-act="pnSalFill" data-v="${sal.amount}">💰 Last salary <small>${inr(sal.amount)}</small></button>` : ''}<button class="chip" data-act="pnSalFill" data-v="${Math.max(0, Math.round(fr))}">👛 Free now <small>${inr(fr)}</small></button></div></div>
   <div class="card"><h2>Where it goes <small>₹ · % of salary · % of left</small></h2>
   ${E.items.length ? E.items.map((x, i) => `<div class="pli"><span class="dot" style="background:${PL_COL[i % PL_COL.length]};margin-top:16px"></span><div class="pli-m"><input class="pli-n" data-in="pnI" data-i="${i}" data-k="n" value="${esc(x.n)}" placeholder="Item"><div class="pli-r"><div class="pmode">${[['amt', '₹'], ['pct', '% sal'], ['left', '% left']].map(([m, l]) => `<button class="${x.m === m ? 'on' : ''}" data-act="pnMode" data-i="${i}" data-m="${m}">${l}</button>`).join('')}</div><input class="pli-v" inputmode="decimal" data-in="pnI" data-i="${i}" data-k="v" value="${esc(x.v)}" placeholder="${x.m === 'amt' ? '9500' : '10'}"></div><small class="pli-o" id="pno${i}">${planRowTxt(M.rows[i], E)}</small></div><button class="ax" data-act="pnDel" data-i="${i}" aria-label="Remove">✕</button></div>`).join('') : '<div class="hint" style="margin-top:0">Add what your salary should cover 👇</div>'}
   <div class="lbl">Add</div><div class="chips wrap">${PLAN_SUG.filter(x => !E.items.some(i => i.n === x)).map(x => `<button class="chip" data-act="pnAdd" data-v="${esc(x)}">+ ${esc(x)}</button>`).join('')}<button class="chip" data-act="pnAdd" data-v="">+ Other…</button></div></div>
@@ -5168,7 +5173,7 @@ function calcView() {
   const K = S.prefs.calc = Object.assign({ name: '', price: '', down: '', rate: 10, mode: 'tenure', n: 24, budget: '', fee: 0, extra: '' }, S.prefs.calc || {});
   const chip = (act, v, l, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`;
   let h = `<div class="card"><h2>Loan & EMI planner <small>nothing is saved to your data</small></h2>
-  <div class="chips">${LOAN_P.map((p, i) => chip('clPre', i, p[0], false)).join('')}</div>
+  <div class="chips">${LOAN_P.map((p, i) => chip('clPre', i, p[0], K.pre === i || (K.pre == null && K.name === p[0].replace(/^\S+\s/, '')))).join('')}</div>
   <div class="lbl">What are you buying?</div><input data-in="clF" data-k="name" value="${esc(K.name)}" placeholder="e.g. Car, iPhone, Flat">
   <div class="grid2 st"><div><div class="lbl">Price ₹</div><input inputmode="decimal" data-in="clF" data-k="price" value="${esc(K.price)}" placeholder="e.g. 800000"></div><div><div class="lbl">Down payment ₹</div><input id="clDown" inputmode="decimal" data-in="clF" data-k="down" value="${esc(K.down)}" placeholder="0"></div></div>
   <div class="chips" style="margin-top:8px">${[10, 20, 30].map(x => chip('clDp', x, x + '% down', false)).join('')}${chip('clDp', 'free', '👛 All my free money ' + inr(freeTotal(), 1), false)}</div>
@@ -5212,7 +5217,7 @@ function afford(E, down) {
 }
 IN.clF = t => { S.prefs.calc[t.dataset.k] = t.value; save(); clearTimeout(U.clT); U.clT = setTimeout(() => { const o = $('#clOut'); if (o) o.innerHTML = calcOut(); }, 350); };
 const clRe = () => { save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
-ACT.clPre = el => { const p = LOAN_P[+el.dataset.v], K = S.prefs.calc; K.rate = p[1]; K.n = p[2]; K.mode = 'tenure'; if (!K.name) K.name = p[0].replace(/^\S+\s/, ''); clRe(); };
+ACT.clPre = el => { const i = +el.dataset.v, p = LOAN_P[i], K = S.prefs.calc; K.pre = i; K.rate = p[1]; K.n = p[2]; K.mode = 'tenure'; K.name = p[0].replace(/^\S+\s/, ''); clRe(); };
 ACT.clDp = el => { const K = S.prefs.calc, pr = parseAmt(K.price) || 0, v = el.dataset.v; K.down = v === 'free' ? Math.max(0, Math.min(pr, Math.floor(freeTotal()))) : Math.round(pr * +v / 100); clRe(); };
 ACT.clMode = el => { S.prefs.calc.mode = el.dataset.v; clRe(); };
 ACT.clN = el => { S.prefs.calc.n = +el.dataset.v; clRe(); };
