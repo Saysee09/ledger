@@ -578,7 +578,7 @@ const FEEDBACK = { url: 'https://script.google.com/macros/s/AKfycbySVWBIS19EnBmG
 const fbOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(FEEDBACK.url);
 const cloudOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(CLOUD.url) && /\.apps\.googleusercontent\.com$/.test(CLOUD.clientId);
 const APP_V = 8;
-const APP_BUILD = '2026-12-18 b42';
+const APP_BUILD = '2026-12-21 b43';
 const POS = new Set(['Add', 'Opening', 'Merge In', 'Move In']);
 const LUP = new Set(['Borrow', 'Lend', 'Opening']);
 const LACC = { Borrow: 1, Receive: 1, Lend: -1, Repay: -1 };
@@ -1764,7 +1764,7 @@ function entrySheet(sheet, id) {
   openSheet('', `<div class="detail"><div class="ic big" style="background:${color}1f">${icon}</div><div class="dv">${inrX(Math.abs(e.amount))}</div><div class="dt">${esc(title)}</div></div>
   <div class="kv">${rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}${e.photo ? (String(e.photo).startsWith('local:') ? `<div><span>Bill photo</span><button class="btn sm sec" data-act="viewLocalPhoto" data-id="${esc(e.photo.slice(6))}" data-t="${esc(title)}">📷 View photo</button></div>` : `<div><span>Bill photo</span><a href="${esc(e.photo)}" target="_blank" rel="noopener">View 📎</a></div>`) : ''}</div>
   ${linked || (sheet === 'Expenses' && e.mine) ? `<div class="hint">🔗 ${split && e.mine ? 'Split bill: deleting also removes what friends owe and what you owe ' + esc(e.account) + '.' : e.mine ? 'Deleting also removes what you owe ' + esc(e.account) + ' for it.' : split ? 'Split bill: tap <b>Edit split</b> to change shares, or Delete to remove all.' : 'Linked entry: deleting removes the linked goal / loan entry too.'}</div>` : ''}
-  <div class="btns">${editable ? `<button class="btn sec" data-act="editEntry" data-s="${sheet}" data-id="${esc(id)}">✏️ Edit</button><button class="btn sec" data-act="dupEntry" data-s="${sheet}" data-id="${esc(id)}">↻ Repeat</button>` : ''}${sheet === 'Expenses' && !isRf ? `<button class="btn sec" data-act="splitEntry" data-id="${esc(id)}">👥 ${split ? 'Edit split' : 'Split this'}</button>${!split ? `<button class="btn sec" data-act="forSomeEntry" data-id="${esc(id)}">🤝 Paid for someone</button><button class="btn sec" data-act="mergeSplit" data-id="${esc(id)}">🔗 Merge & split</button>` : ''}` : ''}${logEd ? `<button class="btn sec" data-act="logEdit" data-s="${sheet}" data-id="${esc(id)}">✏️ Edit</button>` : ''}</div>
+  ${editable || logEd ? `<div class="btns">${editable ? `<button class="btn sec" data-act="editEntry" data-s="${sheet}" data-id="${esc(id)}">✏️ Edit</button><button class="btn sec" data-act="dupEntry" data-s="${sheet}" data-id="${esc(id)}">↻ Repeat</button>` : ''}${logEd ? `<button class="btn sec" data-act="logEdit" data-s="${sheet}" data-id="${esc(id)}">✏️ Edit</button>` : ''}</div>` : ''}${sheet === 'Expenses' && !isRf ? `<div class="btns" style="margin-top:8px"><button class="btn sec" data-act="splitEntry" data-id="${esc(id)}">👥 ${split ? 'Edit split' : 'Split this'}</button>${!split ? `<button class="btn sec" data-act="forSomeEntry" data-id="${esc(id)}">🤝 Paid for someone</button>` : ''}</div>${!split ? `<button class="btn sec" style="margin-top:8px" data-act="mergeSplit" data-id="${esc(id)}">🔗 Merge / Merge &amp; split</button>` : ''}` : ''}
   ${onEmi ? `<button class="btn sec" data-act="emiEdit" data-id="${esc(onEmi.id)}">📆 See the EMI</button>` : sheet === 'Expenses' && !isRf && !split && e.amount >= 500 && (acc(e.account) || {}).type === 'card' ? `<button class="btn sec" data-act="emiConv" data-id="${esc(id)}">📆 Turn into EMI</button>` : ''}
   ${sheet === 'Expenses' && !isRf && e.amount > 0 && !rfOf.some(r => ['waiting', 'late'].includes(rfState(r))) ? `<button class="btn sec" data-act="rfFromExp" data-id="${esc(id)}">↩️ I'm expecting a refund for this</button>` : ''}${rfOf.length ? `<button class="btn sec" data-act="rfOpen" data-id="${esc(rfOf[0].id)}">↩️ See the refund</button>` : ''}
   <button class="btn dng" data-act="delEntry" data-s="${sheet}" data-id="${esc(id)}">Delete</button>`);
@@ -2247,7 +2247,7 @@ function msRender() {
   }
   const names = uniq(S.loans.filter(l => l.dir === 'owed' && !l.archived).map(l => l.name).concat(M.split));
   let sumLine = '';
-  if (!n) sumLine = 'Pick the friends to split ' + inr(tot) + ' with.';
+  if (!n) sumLine = picked.length >= 2 ? `Will merge <b>${picked.length} payments</b> into one <b>${inr(tot)}</b> expense (or pick friends below to split).` : 'Pick 1+ more payments to merge, or pick friends below to split ' + inr(tot) + '.';
   else if (M.splitMode === 'cust') {
     const fSum = r2(M.split.reduce((s, nm) => s + (+M.splitAmts[nm] || 0), 0)), my = r2(tot - fSum);
     sumLine = my < -0.004 ? `<span class="red">Friends' shares (${inr(fSum)}) exceed ${inr(tot)}</span>` : me ? `Your expense <b>${inr(my)}</b> · friends owe <b>${inr(fSum)}</b>` : `Friends owe <b>${inr(fSum)}</b>${Math.abs(my) > .004 ? ` (${inr(Math.abs(my))} difference)` : ' ✓ matches total'}`;
@@ -2267,7 +2267,7 @@ function msRender() {
   ${M.splitMode === 'cust' && n ? `<div style="margin-top:8px">${M.split.map(nm => `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 0"><span style="font-size:.86rem;font-weight:700;flex:1">${esc(nm)}</span><button class="chip ${(+M.splitAmts[nm] || 0) === 0 ? 'on' : ''}" data-act="msOnMe" data-n="${esc(nm)}" style="padding:4px 8px;font-size:.74rem">On me</button><input inputmode="decimal" data-n="${esc(nm)}" data-in="msCust" data-enter="1" value="${M.splitAmts[nm] || 0}" style="width:86px;text-align:right;padding:7px 10px"></div>`).join('')}</div>` : ''}
   <div class="hint" id="msSum">${sumLine}</div></div>
   <div class="lbl">Note</div><input id="msNote" value="${esc(M.note)}" placeholder="e.g. Turf #football">
-  <button class="btn big" data-act="msSave">Save Merge & Split</button>`;
+  <button class="btn big" data-act="msSave">${!n && picked.length >= 2 ? `Merge ${picked.length} payments (${inr(tot)})` : 'Save Merge & Split'}</button>`;
   openSheet('Merge & split', h, 'tall');
 }
 ACT.msTog = el => { const M = U.ms, id = el.dataset.id, i = M.ids.indexOf(id); if (i >= 0 && M.ids.length > 1) M.ids.splice(i, 1); else if (i < 0) M.ids.push(id); msRender(); };
@@ -2289,7 +2289,22 @@ IN.msCust = el => {
 };
 ACT.msSave = () => {
   const M = U.ms, picked = M.ids.map(id => S.exp.find(e => e.id === id)).filter(Boolean);
-  if (!picked.length || !M.split.length) return toast('Pick payments and at least one friend');
+  if (!picked.length) return toast('Pick at least one payment');
+  if (!M.split.length) {
+    if (picked.length < 2) return toast('Pick 2+ payments to merge, or pick a friend to split');
+    const acc0 = picked[0].account;
+    if (picked.some(e => e.account !== acc0)) return toast('Merge without splitting requires payments from the same account');
+    const totM = r2(picked.reduce((s, e) => s + (+e.amount || 0), 0)), e0 = picked[0];
+    const noteM = (($('#msNote') || {}).value || M.note || e0.category).trim();
+    const opsM = [up('Expenses', Object.assign({}, e0, { amount: totM, remarks: noteM }))];
+    picked.slice(1).forEach(ex => {
+      opsM.push(del('Expenses', ex.id));
+      S.pend.filter(p => p.done === ex.id).forEach(p => opsM.push(up('Pending', Object.assign({}, p, { done: e0.id }))));
+    });
+    commit(opsM); shut(); render(); buzz(12);
+    toast('Merged ' + picked.length + ' payments · ' + fmtINR(totM) + ' ✓');
+    return;
+  }
   const tot = r2(picked.reduce((s, e) => s + (+e.amount || 0), 0)), e0 = picked[0], n = M.split.length, me = !!M.splitMe;
   let my = 0, shares = [];
   if (M.splitMode === 'cust') {
