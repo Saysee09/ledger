@@ -429,7 +429,7 @@ html.kbd .nav,html.kbd .fab{display:none!important}
 .recc .srow small{white-space:normal}.recc .btn.sm{padding:0 12px;flex:0 0 auto}
 .stackbar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--soft);gap:2px}.stackbar i{display:block;height:100%}
 .accgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.accgrid .acard{flex:none;width:auto}
-.freeline{width:100%;display:flex;flex-direction:column;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 12px;font:inherit;color:var(--ink);text-align:left;box-sizing:border-box}.fl-row{width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}.fl-lbl{font-size:.82rem;font-weight:600;color:var(--mut);white-space:nowrap}.fl-amt{font-size:1.25rem;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.fl-res{font-size:.76rem;color:var(--mut);font-weight:600;text-align:right;overflow-wrap:anywhere}.freeline small{color:var(--acc);font-weight:700;font-size:.8rem;white-space:nowrap}
+.freeline{width:100%;display:flex;flex-direction:column;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 12px;font:inherit;color:var(--ink);text-align:left;box-sizing:border-box}.fl-row{width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}.fl-lbl{font-size:.82rem;font-weight:600;color:var(--mut);white-space:nowrap}.fl-amt{font-size:1.25rem;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.fl-res{font-size:.76rem;color:var(--mut);font-weight:600;text-align:right;overflow-wrap:anywhere}.fl-safe{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;margin-top:2px;border-top:1px dashed var(--line);font-size:.78rem;color:var(--mut)}.fl-safe b{color:var(--green);font-weight:800}.freeline small{color:var(--acc);font-weight:700;font-size:.8rem;white-space:nowrap}
 .sh-foot{flex:0 0 auto;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .a-bar{display:flex;gap:8px;align-items:flex-end;margin:0}
 .a-bar textarea{flex:1;min-width:0;display:block;min-height:48px;max-height:132px;resize:none;overflow-y:auto;background:var(--soft);border:1.5px solid transparent;border-radius:14px;padding:12px 14px;font:inherit;font-size:16px;line-height:1.35;color:var(--ink);-webkit-appearance:none;appearance:none}
@@ -578,7 +578,7 @@ const FEEDBACK = { url: 'https://script.google.com/macros/s/AKfycbySVWBIS19EnBmG
 const fbOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(FEEDBACK.url);
 const cloudOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(CLOUD.url) && /\.apps\.googleusercontent\.com$/.test(CLOUD.clientId);
 const APP_V = 8;
-const APP_BUILD = '2026-12-21 b43';
+const APP_BUILD = '2026-12-27 b45';
 const POS = new Set(['Add', 'Opening', 'Merge In', 'Move In']);
 const LUP = new Set(['Borrow', 'Lend', 'Opening']);
 const LACC = { Borrow: 1, Receive: 1, Lend: -1, Repay: -1 };
@@ -1317,7 +1317,7 @@ ACT.updCheck = () => { if (!AND || !AND.updateCheck) return toast('Update the ph
 function heldDues() { return live(a => a.others).filter(a => heldOwed(a.name) > .004).map(a => `<div class="alert"><span class="ic" style="background:var(--soft)">🤝</span><span class="mid"><b>You owe ${esc(a.name)} ${inr(heldOwed(a.name))}</b><small>Used from ${esc(a.name)}'s money for yourself</small></span><button class="btn sm" data-act="heldPay" data-n="${esc(a.name)}">Pay back</button></div>`).join(''); }
 function inboxParts(all) {
   const keep = U.nudgeAll; U.nudgeAll = true;
-  try { return { sort: pendSort(), act: cardPayAlerts() + selfAlerts() + emiSmsAlerts() + updAlert() + cardDues(all) + remDue() + emiDue() + heldDues(), info: backupAlert() + warrAlert() + repAlert() + cardUseAlerts() + refundAlerts() + recurAlert() + budgetAlerts() + goalNudges() + nudges() }; } finally { U.nudgeAll = keep; }
+  try { return { sort: pendSort(), act: cardPayAlerts() + selfAlerts() + emiSmsAlerts() + updAlert() + cardDues(all) + remDue() + emiDue() + heldDues(), info: autoFiledAlerts() + backupAlert() + warrAlert() + repAlert() + cardUseAlerts() + refundAlerts() + recurAlert() + budgetAlerts() + goalNudges() + nudges() }; } finally { U.nudgeAll = keep; }
 }
 const nAlerts = h => (h.match(/class="alert/g) || []).length;
 function inboxCount() { if (!S.accounts.length) return { all: 0, sort: 0, act: 0 }; const P = inboxParts(false), A = inboxParts(true); return { sort: P.sort.length, act: nAlerts(P.act), info: nAlerts(P.info), all: P.sort.length + nAlerts(A.act) + nAlerts(P.info), badge: P.sort.length + nAlerts(P.act) + nAlerts(P.info) }; }
@@ -1421,7 +1421,7 @@ const cardUseLine = u => u.over ? `<span class="red">${pctS(u.pct)} used · ${in
 function cardBar(a) {
   const u = cardUse(a); if (!u) return `<div class="hint center" style="margin:0 0 10px">Add this card's <b>credit limit</b> (Edit) to see how much of it you have used.</div>`;
   return `<div class="cuse"><div class="cuse-t"><i style="width:${Math.min(100, u.pct).toFixed(1)}%;background:${u.over ? 'var(--red)' : 'var(--green)'}"></i><u style="left:${u.g}%"></u></div>
-  <div class="kv" style="margin:8px 0 0"><div><span>Used</span><b class="${u.over ? 'red' : ''}">${inr(u.due)} · ${pctS(u.pct)}</b></div>${u.emi > .004 ? `<div><span>of which on EMI (still holds the limit)</span><b>${inr(u.emi)}</b></div>` : ''}<div><span>${u.over ? 'Over your ' + u.g + '% line by' : 'Left before your ' + u.g + '% line'}</span><b class="${u.over ? 'red' : 'green'}">${inr(Math.abs(u.safe))}</b></div><div><span>Left on the card (limit ${inr(u.lim, 1)})</span><b>${inr(u.left)}</b></div></div></div>`;
+  <div class="kv" style="margin:8px 0 0"><div><span>Used</span><b class="${u.over ? 'red' : ''}">${inr(u.due)} · ${pctS(u.pct)}</b></div>${u.emi > .004 ? `<div><span>of which on EMI (still holds the limit)</span><b>${inr(u.emi)}</b></div>` : ''}<div><span>${u.over ? 'Over your ' + u.g + '% line by' : 'Left before your ' + u.g + '% line'}</span><b class="${u.over ? 'red' : 'green'}">${inr(Math.abs(u.safe))}</b></div><div><span>Left on the card (limit ${inr(u.lim, 1)})</span><b>${inr(u.left)}</b></div>${cardCycleRows(a)}</div></div>`;
 }
 function cardUseAlerts() {
   return live(a => a.type === 'card' && mineA(a)).filter(a => { const u = cardUse(a); return u && u.over && !snoozed('cuse|' + a.name); }).map(a => { const u = cardUse(a); return `<div class="alert over"><span class="ic" style="background:var(--soft)">💳</span><span class="mid"><b>${esc(a.name)} · ${pctS(u.pct)} of limit used</b><small>${inr(-u.safe)} over your ${u.g}% line. Pay that much to get back under.</small></span><button class="btn sm" data-act="payCard" data-n="${esc(a.name)}" data-amt="${-u.safe}">Pay</button><button class="ax" data-act="snooze" data-k="cuse|${esc(a.name)}" data-d="3" aria-label="Later">✕</button></div>`; }).join('');
@@ -1554,9 +1554,17 @@ function stLog(x, from, to) {
   commit(ops); buzz(14); toast('Moved ' + fmtINR(x.amount) + ' · ' + from + ' → ' + to, 'Undo', () => { commit([del('Transfers', id), up('Pending', Object.assign({}, x.d, { status: 'new', done: '' })), up('Pending', Object.assign({}, x.c, { status: 'new', done: '' }))]); render(); });
 }
 function selfAlerts() {
-  return selfPairs().map(x => `<div class="alert cpay"><span class="ic" style="background:#3D2FD022">⇄</span><span class="mid" data-act="stOpen" data-id="${x.id}"><b>Moved ${inr(x.amount)} to ${esc(x.to)}?</b><small>From ${esc(x.from)} · ${dLabel(x.ts.slice(0, 10))}, ${tLabel(x.ts)} · both SMS · tap to change</small></span><span class="cpb"><button class="btn sm" data-act="stYes" data-id="${x.id}">✓ Yes, moved</button><button class="btn sm sec" data-act="stNo" data-id="${x.id}">Not this</button></span></div>`).join('');
+  return selfPairs().map(x => {
+    const low = trfNeedsSource(x.from, x.amount);
+    const fr = free(x.from);
+    return `<div class="alert cpay"><span class="ic" style="background:${low ? '#F59E0B22' : '#3D2FD022'}">${low ? '⚠️' : '⇄'}</span><span class="mid" data-act="stOpen" data-id="${x.id}"><b>Moved ${inr(x.amount)} to ${esc(x.to)}?</b><small>${low ? `<span class="red">${esc(x.from)} only has ${inr(fr)} free</span> · pick Surplus / pocket` : `From ${esc(x.from)} · ${dLabel(x.ts.slice(0, 10))}, ${tLabel(x.ts)} · both SMS · tap to change`}</small></span><span class="cpb"><button class="btn sm" data-act="stYes" data-id="${x.id}">${low ? 'Pick source' : '✓ Yes, moved'}</button><button class="btn sm sec" data-act="stNo" data-id="${x.id}">Not this</button></span></div>`;
+  }).join('');
 }
-ACT.stYes = el => { const x = selfPairs().find(v => v.id === el.dataset.id); if (!x) return; stLog(x, x.from, x.to); render(); if (inboxCount().all) inboxSheet(); else shut(); };
+ACT.stYes = el => {
+  const x = selfPairs().find(v => v.id === el.dataset.id); if (!x) return;
+  if (trfNeedsSource(x.from, x.amount)) return openTrfSourceSheet({ kind: 'self', x, from: x.from, to: x.to, amount: x.amount, ts: x.ts, remarks: 'Self transfer' });
+  stLog(x, x.from, x.to); render(); if (inboxCount().all) inboxSheet(); else shut();
+};
 ACT.stNo = el => { const x = selfPairs().find(v => v.id === el.dataset.id); if (!x) return; S.prefs.stNo = (S.prefs.stNo || []).concat([x.d.id, x.c.id]).slice(-100); save(); render(); inboxSheet(); toast('Okay · sort them yourself above'); };
 ACT.stOpen = el => { const x = selfPairs().find(v => v.id === el.dataset.id); if (!x) return; ACT.pendPick({ dataset: { id: x.d.id } }); U.pd.act = 'trf'; U.pd.account = x.from; U.pd.to = x.to; U.pd.pair = x.c.id; U.pd.note = 'Self transfer'; U.pd.sgi = -1; pendForm(); };
 /* one side already logged (filed as a transfer, or typed by hand)? file the matching SMS quietly */
@@ -1606,7 +1614,7 @@ function renderHome() {
   if (emiAmt) h += `<div class="hs">+ EMIs paid <b>${inr(emiAmt)}</b></div>`;
   h += `</div>` + wrapCard();
   /* accounts moved to Money → Accounts; one quiet line here */
-  { const hs = live(a => a.type !== 'investment' && mineA(a) && holderType(a)), gTot = r2(hs.reduce((s2, a) => s2 + (C.held[a.name] || 0), 0)), spTot = r2(hs.reduce((s2, a) => s2 + surplusOf(a.name), 0)), resTxt = [gTot > 0 ? inr(gTot, 1) + ' goals' : '', spTot > 0 ? inr(spTot, 1) + ' surplus' : ''].filter(Boolean).join(' · '); h += `<button class="freeline" data-act="goAcc"><div class="fl-row"><span class="fl-lbl">💰 Free to spend</span><small>Accounts ›</small></div><div class="fl-row"><b class="fl-amt">${inrS(freeTotal())}</b>${resTxt ? `<span class="fl-res">${resTxt}</span>` : ''}</div></button>`; }
+  { const hs = live(a => a.type !== 'investment' && mineA(a) && holderType(a)), gTot = r2(hs.reduce((s2, a) => s2 + (C.held[a.name] || 0), 0)), spTot = r2(hs.reduce((s2, a) => s2 + surplusOf(a.name), 0)), resTxt = [gTot > 0 ? inr(gTot, 1) + ' goals' : '', spTot > 0 ? inr(spTot, 1) + ' surplus' : ''].filter(Boolean).join(' · '); const ds = dailySafeInfo(); h += `<button class="freeline" data-act="goAcc"><div class="fl-row"><span class="fl-lbl">💰 Free to spend</span><small>Accounts ›</small></div><div class="fl-row"><b class="fl-amt">${inrS(freeTotal())}</b>${resTxt ? `<span class="fl-res">${resTxt}</span>` : ''}</div>${ds ? `<div class="fl-safe"><span>🛡️ Safe today <b>${inr(ds.perDay)}/day</b></span><span>${ds.days}d to salary${ds.bills > 0 ? ' · ' + inr(ds.bills, 1) + ' bills' : ''}</span></div>` : ''}</button>`; }
   h += '<div id="ibxChip">' + inboxChip() + '</div>';
   h += `<div class="search"><input type="search" placeholder="🔍 Search · uber >200 · food oct · 5 nov" value="${esc(U.q)}" data-in="q" enterkeyhint="search"></div>`;
   h += `<div class="chips">${[{ name: 'all', label: 'All' }].concat(visCats()).map(c => `<button class="chip ${U.cat === c.name ? 'on' : ''}" data-act="catF" data-v="${esc(c.name)}">${c.label || c.icon + ' ' + esc(c.name)}</button>`).join('')}</div>`;
@@ -1766,7 +1774,7 @@ function entrySheet(sheet, id) {
   ${linked || (sheet === 'Expenses' && e.mine) ? `<div class="hint">🔗 ${split && e.mine ? 'Split bill: deleting also removes what friends owe and what you owe ' + esc(e.account) + '.' : e.mine ? 'Deleting also removes what you owe ' + esc(e.account) + ' for it.' : split ? 'Split bill: tap <b>Edit split</b> to change shares, or Delete to remove all.' : 'Linked entry: deleting removes the linked goal / loan entry too.'}</div>` : ''}
   ${editable || logEd ? `<div class="btns">${editable ? `<button class="btn sec" data-act="editEntry" data-s="${sheet}" data-id="${esc(id)}">✏️ Edit</button><button class="btn sec" data-act="dupEntry" data-s="${sheet}" data-id="${esc(id)}">↻ Repeat</button>` : ''}${logEd ? `<button class="btn sec" data-act="logEdit" data-s="${sheet}" data-id="${esc(id)}">✏️ Edit</button>` : ''}</div>` : ''}${sheet === 'Expenses' && !isRf ? `<div class="btns" style="margin-top:8px"><button class="btn sec" data-act="splitEntry" data-id="${esc(id)}">👥 ${split ? 'Edit split' : 'Split this'}</button>${!split ? `<button class="btn sec" data-act="forSomeEntry" data-id="${esc(id)}">🤝 Paid for someone</button>` : ''}</div>${!split ? `<button class="btn sec" style="margin-top:8px" data-act="mergeSplit" data-id="${esc(id)}">🔗 Merge / Merge &amp; split</button>` : ''}` : ''}
   ${onEmi ? `<button class="btn sec" data-act="emiEdit" data-id="${esc(onEmi.id)}">📆 See the EMI</button>` : sheet === 'Expenses' && !isRf && !split && e.amount >= 500 && (acc(e.account) || {}).type === 'card' ? `<button class="btn sec" data-act="emiConv" data-id="${esc(id)}">📆 Turn into EMI</button>` : ''}
-  ${sheet === 'Expenses' && !isRf && e.amount > 0 && !rfOf.some(r => ['waiting', 'late'].includes(rfState(r))) ? `<button class="btn sec" data-act="rfFromExp" data-id="${esc(id)}">↩️ I'm expecting a refund for this</button>` : ''}${rfOf.length ? `<button class="btn sec" data-act="rfOpen" data-id="${esc(rfOf[0].id)}">↩️ See the refund</button>` : ''}
+  ${sheet === 'Expenses' && !isRf && e.amount > 0 && !rfOf.some(r => ['waiting', 'late'].includes(rfState(r))) ? `<button class="btn sec" data-act="rfFromExp" data-id="${esc(id)}">↩️ I'm expecting a refund for this</button>` : ''}${rfOf.length ? `<button class="btn sec" data-act="rfOpen" data-id="${esc(rfOf[0].id)}">↩️ See the refund</button>` : ''}${sheet === 'Expenses' && /#office\b/i.test(e.remarks || '') && !/#claimed\b/i.test(e.remarks || '') ? `<button class="btn sec" style="margin-top:8px" data-act="claimDone" data-id="${esc(id)}">✅ Mark Office Claim Received</button>` : ''}
   <button class="btn dng" data-act="delEntry" data-s="${sheet}" data-id="${esc(id)}">Delete</button>`);
 }
 ACT.editEntry = el => {
@@ -1949,7 +1957,7 @@ function compose(kind, id, dup) {
     h += `<div class="lbl">Fund / stock name</div><input id="cName" list="nameDl" placeholder="e.g. Nifty 50 Index Fund" value="${esc(v.name || '')}"><datalist id="nameDl">${uniq(S.inv.filter(isBuy).map(x => x.name)).map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
   }
   h += `<div class="lbl">When</div><div class="when"><button class="chip ${date === today() ? 'on' : ''}" data-act="cDay" data-d="0">Today</button><button class="chip ${date === yest ? 'on' : ''}" data-act="cDay" data-d="-1">Yesterday</button><input type="date" id="cDate" value="${date}" max="${today()}"><input type="time" id="cTime" value="${time}"></div>`;
-  h += `<div class="lbl">Note</div><input id="cRem" placeholder="${kind === 'exp' ? 'What was it? e.g. Lunch #goa-trip' : 'Optional'}" value="${esc(dup || exLoans.length ? String(v.remarks || '').replace(/\s*·\s*split ÷\d+$/i, '') : (v.remarks || ''))}" maxlength="140" autocomplete="off" data-in="cRem"><div id="remRecall"></div><div class="chips" id="remSug" style="margin-top:8px"></div>`;
+  h += `<div class="lbl">Note</div><input id="cRem" placeholder="${kind === 'exp' ? 'What was it? e.g. Lunch #goa-trip' : 'Optional'}" value="${esc(dup || exLoans.length ? String(v.remarks || '').replace(/\s*·\s*split ÷\d+$/i, '') : (v.remarks || ''))}" maxlength="140" autocomplete="off" data-in="cRem"><div id="remRecall"></div><div class="chips" id="remSug" style="margin-top:8px"></div>${kind === 'exp' ? `<div class="chips wrap" style="margin-top:4px"><button class="chip" data-act="tagAdd" data-v="#office">💼 #office claim</button><button class="chip" data-act="tagAdd" data-v="#tax-80c">🧾 #tax-80c</button><button class="chip" data-act="tagAdd" data-v="#tax-80d">🏥 #tax-80d</button><button class="chip" data-act="tagAdd" data-v="#tax-hra">🏠 #tax-hra</button></div>` : ''} `;
   h += `<button class="btn big" data-act="cSave" id="cSave">Save</button>`;
   openSheet(editing ? 'Edit entry' : dup ? 'Repeat entry' : 'New entry', h, 'tall');
   if (U.c.splitOn && $('#splitBox')) { $('#splitBox').innerHTML = splitHtml(); }
@@ -2011,7 +2019,8 @@ function noteRecall(apply) {
 function recallSet(L) { const c = U.c; if (!c || !L) return; if (c.kind === 'exp') { c.cat = L.category; c.acc = L.account; } else if (c.kind === 'inc') { c.src = L.source; c.acc = L.account; } else { c.from = L.from; c.to = L.to; } syncChips(); updCompose(); }
 ACT.recallUse = () => { const c = U.c; if (!c || !c.recall) return; recallSet(c.recall); c.touched = true; noteRecall(false); buzz(6); };
 let recallT = 0;
-IN.cRem = () => { clearTimeout(recallT); recallT = setTimeout(() => noteRecall(true), 350); };
+IN.cRem = el => { const box = $('#remSug'); if (box && U.c && U.c.kind === 'exp') box.innerHTML = noteSugChips(U.c.cat, el.value || '', 'sug', 'tagAdd'); clearTimeout(recallT); recallT = setTimeout(() => noteRecall(true), 350); };
+IN.pdRemk = el => { if (U.pd) U.pd.note = el.value || ''; const box = $('#pdSugBox'); if (box && U.pd) box.innerHTML = noteSugChips(U.pd.cat, el.value || '', 'pdNote', 'pdTag'); };
 ACT.trPreset = el => {
   const bank = live(a => a.type === 'bank')[0], cash = live(a => a.type === 'cash')[0], card = live(a => a.type === 'card')[0], p = el.dataset.p;
   if ((p === 'atm' || p === 'dep') && (!bank || !cash)) return toast('Needs a bank and a cash account');
@@ -2200,8 +2209,7 @@ function updCompose() {
   const lbl = { exp: c.cat, inc: c.src, trf: (c.from || '?') + ' → ' + (c.to || '?'), inv: c.type }[c.kind];
   $('#cSave').textContent = (c.id ? 'Update' : 'Save') + (a > 0 ? ' ' + fmtINR(a, 'x') : '') + ' · ' + lbl;
   if (c.kind === 'exp') {
-    const ideas = noteFreq(S.exp.filter(e => e.category === c.cat && e.remarks).slice(-300).map(e => e.remarks));
-    $('#remSug').innerHTML = ideas.slice(0, 8).map(r => `<button class="chip" data-act="sug" data-v="${esc(r)}">${esc(r)}</button>`).join('') + allTags().map(t => `<button class="chip" data-act="tagAdd" data-v="${esc(t)}" style="color:var(--acc)">${esc(t)}</button>`).join('');
+    $('#remSug').innerHTML = noteSugChips(c.cat, ($('#cRem') || {}).value || '', 'sug', 'tagAdd');
     splitSum();
   } else $('#remSug').innerHTML = '';
 }
@@ -3031,7 +3039,7 @@ function loansView() {
 }
 function loanCard(l) {
   const v = C.lout[l.id] || 0, last = S.loan.filter(e => e.loanId === l.id).sort((a, b) => b.ts.localeCompare(a.ts))[0], owe = l.dir === 'owe';
-  return `<div class="ecard"><button class="ghead" data-act="loanOpen" data-id="${l.id}"><span class="av" style="--c:${owe ? '#E5484D' : '#11A04F'}">${esc((l.name[0] || '?').toUpperCase())}</span><span class="mid"><b>${esc(l.name)}</b><small>${owe ? 'You owe' : 'Owes you'}${last ? ' · last ' + dLabel(last.ts.slice(0, 10)) : ''}</small></span><span class="amt ${owe ? 'red' : 'green'}">${inr(v)}</span></button><div class="btns"><button class="btn sm" data-act="loanPay" data-id="${l.id}">${owe ? 'Repay' : 'Got money back'}</button>${l.acct ? '' : `<button class="btn sm sec" data-act="loanMore" data-id="${l.id}">+ ${owe ? 'Borrow more' : 'Lend more'}</button>`}</div></div>`;
+  return `<div class="ecard"><button class="ghead" data-act="loanOpen" data-id="${l.id}"><span class="av" style="--c:${owe ? '#E5484D' : '#11A04F'}">${esc((l.name[0] || '?').toUpperCase())}</span><span class="mid"><b>${esc(l.name)}</b><small>${owe ? 'You owe' : 'Owes you'}${last ? ' · last ' + dLabel(last.ts.slice(0, 10)) : ''}</small></span><span class="amt ${owe ? 'red' : 'green'}">${inr(v)}</span></button><div class="btns"><button class="btn sm" data-act="loanPay" data-id="${l.id}">${owe ? 'Repay' : 'Got money back'}</button>${!owe && v > .004 ? `<button class="btn sm sec" data-act="loanNudge" data-id="${l.id}">💬 Remind</button>` : ''}${l.acct ? '' : `<button class="btn sm sec" data-act="loanMore" data-id="${l.id}">+ ${owe ? 'Borrow more' : 'Lend more'}</button>`}</div></div>`;
 }
 ACT.loanNew = el => loanSheet(el.dataset.d, null, 'new');
 ACT.loanMore = el => { const l = loanById(el.dataset.id); loanSheet(l.dir, l, 'new'); };
@@ -3703,6 +3711,8 @@ function addPending(x, raw) {
   const dup = S.pend.find(p => (x.ref && p.ref === x.ref && p.amount === x.amount && p.dir === x.dir) || (!(x.ref && p.ref) && p.amount === x.amount && p.dir === x.dir && Math.abs(tsMs(p.ts) - tsMs(x.ts)) <= 600e3 && ((x.l4 && p.l4 === x.l4) || (x.payee && p.payee && payeeSame(x.payee, p.payee) >= .8))));
   if (dup) return null;
   const row = Object.assign({ id: uid('P'), status: 'new', account: accForSms(x), raw: String(raw || '').slice(0, 300), done: '' }, x, { card: !!x.card, atm: !!x.atm });
+  const af = tryAutoFileSms(row);
+  if (af) return af;
   commit([up('Pending', row)]); return row;
 }
 const pendNew = () => S.pend.filter(p => p.status === 'new').sort((a, b) => b.ts.localeCompare(a.ts));
@@ -3972,7 +3982,7 @@ function pendForm() {
     if (P.act === 'inc') h += `<div class="lbl">Source</div><div class="chips wrap">${S.cfg.sources.map(s => chip('src', s, esc(s))).join('')}</div>`;
     if (P.act === 'inv') h += `<div class="lbl">Invested into</div><div class="chips wrap">${live(a => a.type === 'investment').map(a => chip('to', a.name, '📈 ' + esc(a.name))).join('')}</div>`;
     const sg = pdNoteSug(P, p), tg = P.act === 'exp' ? allTags() : [];
-    h += `<div class="lbl">Note ${p.payee ? '<small class="mute">(bank name kept: ' + esc(p.payee) + ')</small>' : ''}</div><input id="pdRemk" value="${esc(P.note)}" placeholder="e.g. Breakfast #goa-trip" maxlength="140" autocomplete="off">${sg.length || tg.length ? `<div class="chips" style="margin-top:8px">${sg.map(x => `<button class="chip" data-act="pdNote" data-v="${esc(x)}">${esc(x)}</button>`).join('')}${tg.map(t => `<button class="chip" data-act="pdTag" data-v="${esc(t)}" style="color:var(--acc)">${esc(t)}</button>`).join('')}</div>` : ''}`;
+    h += `<div class="lbl">Note ${p.payee ? '<small class="mute">(bank name kept: ' + esc(p.payee) + ')</small>' : ''}</div><input id="pdRemk" value="${esc(P.note)}" placeholder="e.g. Breakfast #goa-trip" maxlength="140" autocomplete="off" data-in="pdRemk">${p.payee && P.act === 'exp' && p.dir === 'debit' ? `<label class="check" style="margin-top:8px"><input type="checkbox" id="pdAutoRule" ${((S.cfg.autoPayees || {})[autoPayeeKey(p.payee)]) ? 'checked' : ''}> ⚡ Auto-file future payments to <b>${esc(p.payee)}</b></label>` : ''}<div class="chips" id="pdSugBox" style="margin-top:8px">${noteSugChips(P.cat, P.note, 'pdNote', 'pdTag')}</div>`;
   }
   if (P.act === 'ignore') h += `<div class="hint">Use Ignore when you already logged this by hand, or it isn't yours. Brokeless never learns from it.</div>`;
   h += `<button class="btn big" data-act="pdSave">${P.act === 'ignore' ? 'Ignore this message' : 'Save'}</button><details class="hint"><summary>Original SMS</summary>${esc(p.raw || '')}</details>`;
@@ -4053,6 +4063,13 @@ ACT.pdSave = async () => {
   const ops = [], note = (($('#pdRemk') || {}).value || p.payee || P.cat || '').trim(), ts = p.ts, a = pdAmt(P, p), id = 'S' + p.id.slice(1);
   if (P.act === 'exp') {
     if (!P.cat) return toast('Pick a category');
+    const afEl = $('#pdAutoRule');
+    if (afEl && p.payee) {
+      const k = autoPayeeKey(p.payee), ap = Object.assign({}, S.cfg.autoPayees || {});
+      if (afEl.checked) ap[k] = { payee: p.payee, cat: P.cat, remarks: note || p.payee, account: P.account, maxAmt: r2(Math.max(a * 1.5, a + 50)) };
+      else delete ap[k];
+      ops.push(cfgOp('autoPayees', ap));
+    }
     const pa = acc(P.account) || {}, row = { id, ts, account: P.account, amount: a, category: P.cat, remarks: note, photo: '', payee: p.payee || '', mine: !!(pa.others && P.mine) };
     const nSp = P.splitOn ? P.split.length : 0, splitMe = P.splitMe !== false;
     if (nSp && (nSp + (splitMe ? 1 : 0)) > a * 100) return toast('Amount too small to split');
@@ -4415,7 +4432,10 @@ function phoneCard() {
   <div class="srow"><span class="ic" style="background:var(--soft)">📩</span><span class="mid"><b>Read bank SMS</b><small>${I.sms ? '✓ On · OTPs and offers are ignored on the phone' : 'Off · tap to allow'}</small></span>${I.sms ? '<button class="btn sm sec" data-act="andScan">Scan 30 days</button>' : '<button class="btn sm" data-act="andPerm">Allow</button>'}</div>
   ${(() => { let L = null; try { L = I.smsLast ? JSON.parse(I.smsLast) : null; } catch (e) { } return `<div class="hint" style="margin:-4px 0 6px 54px">${!I.sms ? 'Tap Allow. <b>If Allow is greyed out</b> or says "restricted setting": open phone settings (below) → Permissions → SMS → try Allow once (it is blocked, tap OK) → back → ⋮ (top right) → <b>Allow restricted settings</b> → Permissions → SMS → Allow.' : L ? 'Last SMS received ' + esc(dLabel(L.at.slice(0, 10))) + ', ' + esc(tLabel(L.at)) + ' from ' + esc(L.from || '?') + ' · ' + (L.kept ? '<span class="green">kept for sorting</span>' : 'skipped (not a bank payment)') : '<span class="amber">No SMS has reached Brokeless since this version was installed.</span> If a bank SMS arrives and this stays empty, set Battery to Unrestricted below.'}</div>`; })()}
   <div class="srow"><span class="ic" style="background:var(--soft)">🔔</span><span class="mid"><b>Notifications</b><small>${I.notif ? '✓ On · a ping for each bank message' : 'Off · tap to allow'}</small></span>${I.notif ? '' : '<button class="btn sm" data-act="andPerm">Allow</button>'}</div>
-  ${AND.openAppSettings ? `<div class="srow"><span class="ic" style="background:var(--soft)">⚙️</span><span class="mid"><b>Phone settings for Brokeless</b><small>All permissions · "Allow restricted settings"</small></span><button class="btn sm sec" data-act="andAppSet">Open</button></div>` : ''}
+  ${AND.openNotifAccess ? `<div class="srow"><span class="ic" style="background:var(--soft)">📲</span><span class="mid"><b>Notification Reader (All-Phone Fallback)</b><small>${I.notifAccess ? '✓ On · catches bank & UPI alerts even if SMS is restricted' : 'Off · turn on if SMS is blocked on Xiaomi/Vivo/Oppo/Android 13+'}</small></span><button class="btn sm ${I.notifAccess ? 'sec' : ''}" data-act="andNotifAcc">${I.notifAccess ? 'Settings' : 'Enable'}</button></div>` : ''}
+  ${AND.openAutostart ? `<div class="srow"><span class="ic" style="background:var(--soft)">🚀</span><span class="mid"><b>Autostart / Background Access</b><small>${I.brand ? esc(I.brand) + (I.sdk ? ' · Android API ' + I.sdk : '') : 'Xiaomi, Vivo, Oppo, OnePlus'} · prevents background kill</small></span><button class="btn sm sec" data-act="andAutoStart">Open</button></div>` : ''}
+  ${AND.openAppSettings ? `<div class="srow"><span class="ic" style="background:var(--soft)">⚙️</span><span class="mid"><b>Phone settings for Brokeless</b><small>All permissions · "Allow restricted settings"${I.webviewVer ? ' · WebView ' + esc(I.webviewVer.split('.')[0]) : ''}</small></span><button class="btn sm sec" data-act="andAppSet">Open</button></div>` : ''}
+  <div class="hint" style="margin:6px 0 0">💡 <b>Not receiving bank alerts on Xiaomi / Vivo / Oppo / Realme / OnePlus?</b> Turn on <b>Notification Reader</b> above + <b>Autostart</b> + set <b>Battery → Unrestricted</b>. You can also share any SMS directly via <b>Share → Log in Brokeless</b>.</div>
   <div class="srow"><span class="ic" style="background:var(--soft)">🔋</span><span class="mid"><b>Battery: Unrestricted</b><small>${I.battery ? '✓ Samsung will not stop Brokeless' : 'Needed so Samsung does not stop SMS reading'}</small></span>${I.battery ? '' : '<button class="btn sm" data-act="andBattery">Fix</button>'}</div>
   <div class="srow"><span class="ic" style="background:var(--soft)">👆</span><span class="mid"><b>App lock</b><small>${esc(lockSummary())}</small></span><button class="btn sm sec" data-act="spOpen" data-k="security">Change</button></div>
   <div class="srow"><span class="ic" style="background:var(--soft)">🧩</span><span class="mid"><b>Home-screen widgets</b><small>Long-press your home screen → Widgets → Brokeless. Four to pick from; they refresh each time you open Brokeless.</small></span></div>
@@ -6066,7 +6086,7 @@ function renderSettings() {
   pg('bin', binCard());
   pg('help', helpCard());
   if (U.sp === 'mreport') pg('mreport', repCard());
-  pg('backup', isDrive() ? `<div class="card"><h2>Google Drive backups <small>Drive → Brokeless backups</small></h2><button class="btn" data-act="bkNow">☁️ Back up now</button>
+  pg('backup', `<div class="card"><h2>💼 Office Claims &amp; Tax Pack <small>#office · #tax</small></h2><div class="hint" style="margin:0 0 10px">View pending office reimbursements and 80C/80D/HRA tax-saving expenses, and export a CSV or printable claim pack with bill photos.</div><button class="btn sec" data-act="claimsOpen">Open Claims &amp; Tax Pack</button></div>` + (isDrive() ? `<div class="card"><h2>Google Drive backups <small>Drive → Brokeless backups</small></h2><button class="btn" data-act="bkNow">☁️ Back up now</button>
   <div class="lbl">Keep daily backups</div><div class="seg" style="margin:0">${[7, 15, 30].map(k => `<button class="${bkKeepN() === k ? 'on' : ''}" data-act="bkKeep" data-v="${k}">Last ${k}</button>`).join('')}</div>
   <div id="bkBox" style="margin-top:12px"><div class="hint">Loading your backups…</div></div>
   <div class="hint">A copy of your Sheet is saved the first time you open Brokeless each day${S.prefs.dBk ? ' · last one ' + dLabel(S.prefs.dBk) : ''}. Older copies beyond the number above go to Drive's bin.</div></div>
@@ -6084,7 +6104,7 @@ function renderSettings() {
   <div class="chips wrap">${[[0, 'Off'], [7, 'Every 7d'], [14, 'Every 14d'], [30, 'Every 30d']].map(([d, l]) => `<button class="chip ${(+((S.cfg.backup || {}).remindDays) || 0) === d ? 'on' : ''}" data-act="bkRemind" data-d="${d}">${l}</button>`).join('')}</div>
   <div class="hint" style="margin-top:6px">${(S.cfg.backup || {}).lastExport ? 'Last exported ' + dLabel(S.cfg.backup.lastExport) : 'No encrypted backup exported yet'}. Encrypted with AES-GCM-256 on your device.</div>
   <button class="btn" data-act="exportEncOpen" style="margin-top:8px">🔐 Download encrypted backup</button></div>
-  <div class="card"><h2>Files on this phone</h2><button class="btn sec" data-act="exportJson">⬇ Download backup file (JSON)</button><button class="btn sec" data-act="impJson">⬆ Restore from JSON / Encrypted file</button><input type="file" id="impFile" accept=".json,application/json" hidden><button class="btn sec" data-act="exportCsv">⬇ Download all entries (CSV)</button><button class="btn dng" data-act="clearLocal">Clear this phone's copy</button><div class="hint">The Google Sheet is your master copy. Before any restore a safety copy of the Sheet is made, so a restore can always be undone.</div></div>`);
+  <div class="card"><h2>Files on this phone</h2><button class="btn sec" data-act="exportJson">⬇ Download backup file (JSON)</button><button class="btn sec" data-act="impJson">⬆ Restore from JSON / Encrypted file</button><input type="file" id="impFile" accept=".json,application/json" hidden><button class="btn sec" data-act="exportCsv">⬇ Download all entries (CSV)</button><button class="btn dng" data-act="clearLocal">Clear this phone's copy</button><div class="hint">The Google Sheet is your master copy. Before any restore a safety copy of the Sheet is made, so a restore can always be undone.</div></div>`));
   if (U.sp === 'backup' && linked()) U.after = bkLoad;
   pg('sms', smartCard());
   pg('sms', `<div class="card"><h2>Bank SMS</h2><div class="lbl" style="margin-top:0">Card / account last 4 digits</div>${live(a => a.type !== 'cash' && a.type !== 'investment' && mineA(a)).map(a => `<div class="grid2" style="grid-template-columns:1fr 110px;align-items:center;margin-bottom:6px"><span style="font-weight:700">${esc(a.name)}</span><input data-in="acL4" data-n="${esc(a.name)}" inputmode="numeric" maxlength="12" value="${esc(a.l4 || '')}" placeholder="e.g. 1211"></div>`).join('')}<div class="hint">Matches SMS like "from XX1211" to the right account. Several numbers? Separate them with commas. The Brokeless phone app fills these in for you the first time it sees each one.</div><button class="btn sec" data-act="smsTry">🧪 Paste an SMS to test</button></div>`);
@@ -6851,6 +6871,297 @@ document.addEventListener('visibilitychange', () => {
   if (U.hiddenAt && $('#lock').hidden && lockDue(U.hiddenAt)) showLock('unlock');
   else if (linked() && !S.outbox.length && Date.now() - lastPull > 60000) pull(true);
 });
+
+/* =========================================================
+   b44 FEATURES: BRK-22, BRK-23, BRK-24, BRK-25, BRK-26, BRK-27, BRK-28
+   ========================================================= */
+
+/* BRK-22: Smart Daily Safe-to-Spend (₹X/day until salary) */
+function dailySafeInfo() {
+  try {
+    const fr = freeTotal();
+    if (!(fr > 0)) return null;
+    const t = today();
+    const P = S.cfg.plan || {};
+    let salDate = (P.date && P.date > t) ? P.date : '';
+    if (!salDate) {
+      const d = new Date();
+      const salDay = P.date ? Math.min(28, Math.max(1, +P.date.slice(8, 10) || 1)) : 1;
+      const curDay = d.getDate();
+      const nextM = curDay < salDay ? new Date(d.getFullYear(), d.getMonth(), salDay) : new Date(d.getFullYear(), d.getMonth() + 1, salDay);
+      salDate = nextM.toISOString().slice(0, 10);
+    }
+    const days = Math.max(1, Math.round((new Date(salDate + 'T00:00:00') - new Date(t + 'T00:00:00')) / 86400000));
+    let bills = 0;
+    (S.rem || []).forEach(r => {
+      if (r.active === false || r.paused) return;
+      const nd = remDueDate(r);
+      if (nd && nd >= t && nd <= salDate) bills += (+remAmt(r) || 0);
+    });
+    (S.emis || []).forEach(x => {
+      const st = emiState(x);
+      if (st && st.due && st.due >= t && st.due <= salDate && st.left > 0) bills += (+x.emi || 0);
+    });
+    const safe = Math.max(0, r2(fr - bills));
+    return { perDay: Math.floor(safe / days), days, bills: r2(bills), salDate };
+  } catch (e) { return null; }
+}
+
+/* BRK-23: 1-Tap WhatsApp Nudge + UPI Pay Link for Lent Money */
+ACT.loanNudge = el => {
+  const l = S.loans.find(x => x.id === el.dataset.id); if (!l) return;
+  const owed = r2(C.lout[l.id] || 0);
+  if (!(owed > .004)) return toast('Already settled!');
+  const items = S.loan.filter(e => e.loanId === l.id && e.action === 'Lend').sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 5);
+  const upi = (S.cfg.upiId || '').trim();
+  const buildMsg = u => {
+    const lines = [`Hi ${l.name}, gentle reminder for ${fmtINR(owed)} pending:`];
+    items.forEach(it => lines.push(`• ${dLabel(it.ts.slice(0, 10))}: ${fmtINR(it.amount)}${it.remarks ? ' (' + it.remarks.replace(/^Split:\s*/i, '') + ')' : ''}`));
+    if (u) {
+      lines.push('', `UPI ID: ${u}`, `Pay link: upi://pay?pa=${encodeURIComponent(u)}&pn=${encodeURIComponent(l.name)}&am=${owed.toFixed(2)}&cu=INR`);
+    }
+    return lines.join('\n');
+  };
+  U.nudge = { id: l.id, name: l.name, owed, buildMsg };
+  const h = `<div class="hint" style="margin-top:0">Send a polite itemized reminder to <b>${esc(l.name)}</b> for <b>${inr(owed)}</b>.</div>
+  <div class="lbl">Your UPI ID (saved for next time)</div>
+  <input id="nudgeUpi" value="${esc(upi)}" placeholder="e.g. yourname@okicici" autocomplete="off" data-in="nudgeUpi">
+  <div class="lbl">Message preview</div>
+  <textarea id="nudgeMsg" rows="6" style="width:100%">${esc(buildMsg(upi))}</textarea>
+  <div class="btns" style="margin-top:12px"><button class="btn" data-act="nudgeWa">💬 Send on WhatsApp</button><button class="btn sec" data-act="nudgeCopy">📋 Copy</button></div>`;
+  openSheet('💬 Remind ' + l.name, h);
+};
+IN.nudgeUpi = el => {
+  const u = (el.value || '').trim();
+  if (U.nudge && $('#nudgeMsg')) $('#nudgeMsg').value = U.nudge.buildMsg(u);
+};
+ACT.nudgeWa = () => {
+  const u = (($('#nudgeUpi') || {}).value || '').trim();
+  if (u !== (S.cfg.upiId || '')) commit([cfgOp('upiId', u)]);
+  const msg = (($('#nudgeMsg') || {}).value || '').trim();
+  if (!msg) return;
+  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  shut();
+};
+ACT.nudgeCopy = () => {
+  const u = (($('#nudgeUpi') || {}).value || '').trim();
+  if (u !== (S.cfg.upiId || '')) commit([cfgOp('upiId', u)]);
+  const msg = (($('#nudgeMsg') || {}).value || '').trim();
+  if (!msg) return;
+  if (navigator.clipboard) navigator.clipboard.writeText(msg).then(() => toast('Reminder copied ✓')).catch(() => toast('Could not copy'));
+  else toast('Copy manually from the box');
+};
+
+/* BRK-24: Auto-File Rules for Repeat Daily Spends */
+const autoPayeeKey = p => String(p || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28);
+function tryAutoFileSms(row) {
+  try {
+    if (!row || row.dir !== 'debit' || !row.payee) return null;
+    const rule = (S.cfg.autoPayees || {})[autoPayeeKey(row.payee)];
+    if (!rule || !rule.cat) return null;
+    if (rule.maxAmt && row.amount > rule.maxAmt) return null; // safety guard for unusually large amounts
+    const expId = 'S' + row.id.slice(1);
+    const accName = row.account || rule.account || (live(a => a.type === 'bank')[0] || {}).name || '';
+    if (!accName) return null;
+    const expRow = { id: expId, ts: row.ts, account: accName, amount: row.amount, category: rule.cat, remarks: rule.remarks || row.payee, photo: '', payee: row.payee, mine: false };
+    const donePend = Object.assign({}, row, { status: 'done', done: expId });
+    const log = (S.cfg.autoFiled || []).slice(-14).concat([{ id: expId, pid: row.id, payee: row.payee, amt: row.amount, remarks: expRow.remarks, cat: expRow.category, ts: row.ts }]);
+    commit([up('Expenses', expRow), up('Pending', donePend), cfgOp('autoFiled', log)]);
+    return donePend;
+  } catch (e) { return null; }
+}
+function autoFiledAlerts() {
+  const list = (S.cfg.autoFiled || []).slice(-3).reverse();
+  if (!list.length) return '';
+  return list.map(x => `<div class="alert info"><span class="mid"><b>⚡ Auto-filed ${inr(x.amt)} · ${esc(x.remarks)}</b><small>${esc(x.cat)} · ${esc(x.payee)} · ${dLabel(String(x.ts || '').slice(0, 10))}</small></span><button class="btn sm sec" data-act="afUndo" data-id="${esc(x.id)}" data-pid="${esc(x.pid)}">Undo</button><button class="btn sm sec" data-act="afDismiss" data-id="${esc(x.id)}">✓</button></div>`).join('');
+}
+ACT.afUndo = el => {
+  const eid = el.dataset.id, pid = el.dataset.pid;
+  const ops = [del('Expenses', eid)];
+  const p = S.pend.find(x => x.id === pid);
+  if (p) ops.push(up('Pending', Object.assign({}, p, { status: 'new', done: '' })));
+  const log = (S.cfg.autoFiled || []).filter(x => x.id !== eid);
+  ops.push(cfgOp('autoFiled', log));
+  commit(ops); render(); inboxSheet(); toast('Moved back to To-Sort');
+};
+ACT.afDismiss = el => {
+  const eid = el.dataset.id;
+  commit([cfgOp('autoFiled', (S.cfg.autoFiled || []).filter(x => x.id !== eid))]);
+  inboxSheet();
+};
+
+/* BRK-25: Credit Card Cycle (Billed vs Unbilled + Days to Due) */
+function cardCycleRows(a) {
+  try {
+    if (!a || a.type !== 'card') return '';
+    const dueD = cardDay(a);
+    const stmtD = a.stmtDay || (dueD > 20 ? dueD - 20 : dueD + 10);
+    const now = new Date();
+    let lastStmt = new Date(now.getFullYear(), now.getMonth(), Math.min(28, stmtD));
+    if (lastStmt > now) lastStmt = new Date(now.getFullYear(), now.getMonth() - 1, Math.min(28, stmtD));
+    const stmtIso = lastStmt.toISOString().slice(0, 10);
+    const unbilled = r2(S.exp.filter(e => e.account === a.name && e.amount > 0 && e.ts.slice(0, 10) > stmtIso).reduce((s, e) => s + (+e.amount || 0), 0));
+    const owed = cardDue(a);
+    const billed = Math.max(0, r2(owed - unbilled));
+    let nextDue = new Date(now.getFullYear(), now.getMonth(), Math.min(28, dueD));
+    if (nextDue < now) nextDue = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(28, dueD));
+    const dLeft = Math.max(0, Math.round((nextDue - now) / 86400000));
+    return `<div><span>Statement due (billed)</span><b class="${billed > 0 ? 'red' : ''}">${inr(billed)}</b></div><div><span>Unbilled spend (since ${dLabel(stmtIso)})</span><b>${inr(unbilled)}</b></div><div><span>Next due date</span><b>${dLabel(nextDue.toISOString().slice(0, 10))} (${dLeft}d)</b></div>`;
+  } catch (e) { return ''; }
+}
+
+/* BRK-26: Office Claims & Tax Pack (#office / #tax) */
+ACT.claimDone = el => {
+  const e = S.exp.find(x => x.id === el.dataset.id); if (!e) return;
+  const rem = (e.remarks || '').trim() + ' #claimed';
+  commit([up('Expenses', Object.assign({}, e, { remarks: rem }))]);
+  shut(); render(); toast('Marked as claimed ✓');
+};
+ACT.claimsOpen = () => {
+  const office = S.exp.filter(e => /#office\b/i.test(e.remarks || '')).sort((a, b) => b.ts.localeCompare(a.ts));
+  const pending = office.filter(e => !/#claimed\b/i.test(e.remarks || ''));
+  const received = office.filter(e => /#claimed\b/i.test(e.remarks || ''));
+  const tax = S.exp.filter(e => /#tax(?:-80c|-80d|-hra)?\b/i.test(e.remarks || '')).sort((a, b) => b.ts.localeCompare(a.ts));
+  const pTot = r2(pending.reduce((s, e) => s + (+e.amount || 0), 0));
+  const rTot = r2(received.reduce((s, e) => s + (+e.amount || 0), 0));
+  const tTot = r2(tax.reduce((s, e) => s + (+e.amount || 0), 0));
+  let h = `<div class="grid2" style="margin-bottom:12px"><div class="box" style="margin:0"><div class="hint" style="margin:0">Pending claims</div><b class="red" style="font-size:1.2rem">${inr(pTot)}</b><div class="hint" style="margin:2px 0 0">${pending.length} items · ${inr(rTot)} received</div></div><div class="box" style="margin:0"><div class="hint" style="margin:0">Tax-saving (#tax)</div><b class="green" style="font-size:1.2rem">${inr(tTot)}</b><div class="hint" style="margin:2px 0 0">${tax.length} items</div></div></div>
+  <div class="btns" style="margin-bottom:12px"><button class="btn sm" data-act="claimsCsv">📄 Export CSV</button><button class="btn sm sec" data-act="claimsHtml">🧾 Claim Pack (with photos)</button></div>`;
+  if (pending.length) {
+    h += `<div class="lbl">Pending Office Claims</div><div class="group">` + pending.map(e => `<div class="item"><span class="mid"><b>${esc(e.remarks || e.category)}</b><small>${dLabel(e.ts.slice(0, 10))} · ${esc(e.account)}</small></span><span class="amt">${inr(e.amount)}</span><button class="btn sm sec" style="margin-left:6px" data-act="claimDone" data-id="${esc(e.id)}">✓</button></div>`).join('') + `</div>`;
+  }
+  if (tax.length) {
+    h += `<div class="lbl">Tax-Saving Expenses</div><div class="group">` + tax.map(e => `<div class="item"><span class="mid"><b>${esc(e.remarks || e.category)}</b><small>${dLabel(e.ts.slice(0, 10))} · ${esc(e.category)}</small></span><span class="amt green">${inr(e.amount)}</span></div>`).join('') + `</div>`;
+  }
+  if (!office.length && !tax.length) h += `<div class="empty"><span class="big">💼</span>No tagged claims yet.<br>Tap <b>#office</b> or <b>#tax-80c / #tax-80d / #tax-hra</b> when adding any expense.</div>`;
+  openSheet('💼 Claims & Tax Pack', h, 'tall');
+};
+ACT.claimsCsv = () => {
+  const rows = S.exp.filter(e => /#(office|tax)/i.test(e.remarks || '')).sort((a, b) => b.ts.localeCompare(a.ts));
+  if (!rows.length) return toast('No tagged claim or tax entries');
+  const q = v => '"' + String(v || '').replace(/"/g, '""') + '"';
+  const csv = ['Date,Type,Status,Category,Account,Amount,Note'].concat(rows.map(e => {
+    const isOff = /#office\b/i.test(e.remarks || ''), done = /#claimed\b/i.test(e.remarks || '');
+    return [e.ts.slice(0, 10), isOff ? 'Office Claim' : 'Tax Saving', isOff ? (done ? 'Received' : 'Pending') : 'Logged', e.category, e.account, e.amount, e.remarks].map(q).join(',');
+  })).join('\n');
+  download('brokeless-claims-tax-' + today() + '.csv', csv, 'text/csv');
+  toast('Claims CSV exported ✓');
+};
+ACT.claimsHtml = async () => {
+  const rows = S.exp.filter(e => /#(office|tax)/i.test(e.remarks || '')).sort((a, b) => b.ts.localeCompare(a.ts));
+  if (!rows.length) return toast('No tagged claim or tax entries');
+  const items = [];
+  for (const e of rows) {
+    let img = '';
+    if (e.photo && String(e.photo).startsWith('local:')) {
+      try { img = (await bkPhotoGet(e.photo.slice(6))) || ''; } catch (err) { }
+    }
+    items.push({ e, img });
+  }
+  const tot = r2(rows.reduce((s, e) => s + (+e.amount || 0), 0));
+  const doc = `<!doctype html><html><head><meta charset="utf-8"><title>Brokeless Claim Pack</title><style>body{font-family:system-ui,sans-serif;max-width:780px;margin:24px auto;padding:0 16px;color:#111}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ddd;padding:8px;text-align:left;font-size:14px}th{background:#f5f5f5}img{max-width:260px;border-radius:8px;margin-top:6px;display:block}</style></head><body><h1>Brokeless — Office Claims & Tax Pack</h1><p>Generated ${today()} · ${rows.length} entries · Total ${fmtINR(tot)}</p><table><thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Amount</th></tr></thead><tbody>${items.map(({ e, img }) => `<tr><td>${e.ts.slice(0, 10)}</td><td>${esc(e.category)}</td><td>${esc(e.remarks)}${img ? `<img src="${img}">` : ''}</td><td><b>${fmtINR(e.amount)}</b></td></tr>`).join('')}</tbody></table></body></html>`;
+  download('brokeless-claim-pack-' + today() + '.html', doc, 'text/html');
+  toast('Claim pack with photos saved ✓');
+};
+
+/* BRK-27: Cross-Phone Android Bridge Handlers */
+ACT.andNotifAcc = () => { try { AND.openNotifAccess(); } catch (e) { toast('Open Phone Settings → Notification Access → Brokeless'); } };
+ACT.andAutoStart = () => { try { AND.openAutostart(); } catch (e) { try { AND.openAppSettings(); } catch (e2) { toast('Open Phone Settings → Apps → Brokeless → Autostart'); } } };
+
+/* BRK-28: Smart Type-Ahead Note Suggestions (per Category) */
+const CAT_DICT = {
+  Food: ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Coffee', 'Tea', 'Chai', 'Junk Food', 'Fruits', 'Sweets', 'Juice', 'Biryani', 'Pizza', 'Burger', 'Swiggy', 'Zomato', 'Groceries'],
+  Household: ['Groceries', 'Gas', 'Milk', 'Electricity Bill', 'Water Bill', 'WiFi / Broadband', 'Rent', 'Maid', 'Vegetables', 'Laundry', 'Detergent', 'Maintenance', 'Cylinder', 'Plumber', 'Electrician'],
+  Transportation: ['Petrol', 'Auto', 'Train Ticket', 'Metro', 'Uber', 'Ola', 'Rapido', 'Bus', 'Parking', 'Toll', 'Bike Service', 'Fuel', 'Cab'],
+  Medical: ['Medicines', 'Meds', 'Doctor Visit', 'Lab Test', 'Pharmacy', 'Dental', 'Eye Checkup', 'Health Insurance', 'Supplements', 'Vitamins'],
+  'Personal & Lifestyle': ['Haircut', 'Shopping', 'Clothes', 'Shoes', 'Gym', 'Movies', 'Football', 'Grooming', 'Skincare', 'Gifts', 'Gadgets', 'Recharge', 'Mobile Bill'],
+  Education: ['Course', 'Books', 'Exam Fee', 'Certification', 'Stationery', 'Tuition', 'Workshop', 'Subscription'],
+  Financial: ['SIP', 'EMI', 'Credit Card Bill', 'Insurance', 'Mutual Fund', 'Gold', 'FD', 'Tax', 'Bank Charges'],
+  Miscellaneous: ['Gift', 'Donation', 'Courier', 'Printing', 'Xerox', 'Repair', 'Emergency', 'Other']
+};
+function noteSugChips(cat, typed, noteAct, tagAct) {
+  const q = String(typed || '').trim().toLowerCase();
+  const past = noteFreq(S.exp.filter(e => (!cat || e.category === cat) && e.remarks).slice(-400).map(e => String(e.remarks).replace(/\s*·\s*split.*$/i, '').trim()));
+  const built = CAT_DICT[cat] || [].concat(...Object.values(CAT_DICT));
+  const merged = uniq(past.concat(built));
+  let picks = q ? merged.filter(w => w.toLowerCase().startsWith(q)).concat(merged.filter(w => !w.toLowerCase().startsWith(q) && w.toLowerCase().includes(q))) : merged;
+  picks = uniq(picks).slice(0, 8);
+  const noteBtns = picks.map(r => `<button class="chip" data-act="${noteAct}" data-v="${esc(r)}">${esc(r)}</button>`).join('');
+  const tagBtns = (!q || q.startsWith('#')) ? allTags().filter(t => !q || t.toLowerCase().includes(q)).slice(0, 6).map(t => `<button class="chip" data-act="${tagAct}" data-v="${esc(t)}" style="color:var(--acc)">${esc(t)}</button>`).join('') : '';
+  return noteBtns + tagBtns;
+}
+
+
+/* =========================================================
+   b45: SMART TRANSFER SOURCE PICKER (Prevents Negative Balances
+   when bank free balance is ₹0 and money is in Surplus / Pockets)
+   ========================================================= */
+function trfNeedsSource(fromAcc, amount) {
+  if (!fromAcc || !(amount > 0)) return false;
+  const a = acc(fromAcc);
+  if (!a || !holderType(a) || a.others) return false;
+  const fr = free(fromAcc);
+  if (fr >= amount - 0.004) return false;
+  const sp = surplusOf(fromAcc);
+  const pks = pockets(fromAcc).filter(p => (C.bal[p.name] || 0) > 0.004);
+  return sp > 0.004 || pks.length > 0 || (C.held[fromAcc] || 0) > 0.004;
+}
+
+function openTrfSourceSheet(ctx) {
+  U.trfSrc = ctx;
+  const from = ctx.from, to = ctx.to, amt = r2(ctx.amount);
+  const fr = free(from), sp = surplusOf(from);
+  const pks = pockets(from).filter(p => (C.bal[p.name] || 0) > 0.004);
+  const gHeld = r2(C.held[from] || 0);
+  let h = `<div class="hint" style="margin-top:0"><b>${esc(from)}</b> only has <b class="red">${inr(fr)}</b> free to spend, so moving <b>${inr(amt)}</b> directly would push it negative. Pick where this money actually came from:</div><div class="group">`;
+  if (sp > 0.004) {
+    const useSp = r2(Math.min(sp, amt));
+    const remFr = r2(amt - useSp);
+    h += `<button class="item" data-act="trfPickSrc" data-mode="surplus"><span class="av" style="--c:#10B981">💎</span><span class="mid"><b>${esc(from)} · Surplus</b><small>Available ${inr(sp)}${remFr > 0.004 ? ' · uses ' + inr(useSp) + ' surplus + ' + inr(remFr) + ' free' : ' · keeps ' + esc(from) + ' free at ' + inr(fr)}</small></span><span class="amt green">${inr(sp)}</span></button>`;
+  }
+  pks.forEach(p => {
+    const pb = r2(C.bal[p.name] || 0);
+    h += `<button class="item" data-act="trfPickSrc" data-mode="pocket" data-n="${esc(p.name)}"><span class="av" style="--c:#6366F1">👥</span><span class="mid"><b>${esc(p.name)} (pocket in ${esc(from)})</b><small>Transfers ${inr(amt)} from ${esc(p.name)} → ${esc(to)}</small></span><span class="amt">${inr(pb)}</span></button>`;
+  });
+  h += `<button class="item" data-act="trfPickSrc" data-mode="force"><span class="av" style="--c:#EF4444">🏦</span><span class="mid"><b>${esc(from)} · Free balance anyway</b><small class="red">Will make ${esc(from)} free balance ${inr(r2(fr - amt))}</small></span><span class="amt red">${inr(fr)}</span></button>`;
+  h += `</div>`;
+  if (gHeld > 0.004) h += `<div class="hint">🎯 You also have <b>${inr(gHeld)}</b> reserved in Goals inside ${esc(from)}. If this came from a goal, withdraw from that goal under <b>Plan → Goals</b> first.</div>`;
+  openSheet('Where did ' + inr(amt) + ' come from?', h);
+}
+
+ACT.trfPickSrc = el => {
+  const ctx = U.trfSrc; if (!ctx) return;
+  const mode = el.dataset.mode, from = ctx.from, to = ctx.to, amt = r2(ctx.amount);
+  if (ctx.kind === 'self' && ctx.x) {
+    const x = ctx.x;
+    if (mode === 'surplus') {
+      const sp0 = surplusOf(from), useSp = r2(Math.min(sp0, amt)), spNew = r2(Math.max(0, sp0 - useSp));
+      const id = 'S' + x.d.id.slice(1);
+      const spCfgOld = Object.assign({}, S.cfg.surplus || {});
+      const spCfgNew = Object.assign({}, spCfgOld, { [from]: spNew });
+      if (spNew <= 0.004) delete spCfgNew[from];
+      const ops = [
+        cfgOp('surplus', spCfgNew),
+        up('Transfers', { id, ts: x.ts, from, to, amount: amt, remarks: 'Self transfer (from Surplus)' }),
+        up('Pending', Object.assign({}, x.d, { status: 'done', done: id, account: from })),
+        up('Pending', Object.assign({}, x.c, { status: 'done', done: id, account: to }))
+      ];
+      commit(ops); buzz(14);
+      toast('Moved ' + fmtINR(amt) + ' from ' + from + ' Surplus → ' + to, 'Undo', () => {
+        commit([cfgOp('surplus', spCfgOld), del('Transfers', id), up('Pending', Object.assign({}, x.d, { status: 'new', done: '' })), up('Pending', Object.assign({}, x.c, { status: 'new', done: '' }))]);
+      });
+    } else if (mode === 'pocket') {
+      const pkName = el.dataset.n;
+      stLog(x, pkName, to);
+    } else {
+      stLog(x, from, to);
+    }
+    U.trfSrc = null;
+    render();
+    if (inboxCount().all) inboxSheet(); else shut();
+  }
+};
+
 </script>
 </body>
 </html>
