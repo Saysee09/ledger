@@ -146,6 +146,13 @@ h1.sm{font-size:1.25rem}
 .sheet .chip{background:var(--soft);border-color:transparent}
 .chip small{font-size:.7rem;opacity:.7;font-weight:600}
 .chip.on,.sheet .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.owed-hi,.sheet .chip.owed-hi{background:color-mix(in srgb,#10B981 14%,var(--card));border-color:color-mix(in srgb,#10B981 42%,transparent);color:var(--ink)}
+.chip.owed-hi small{color:#10B981;opacity:1;font-weight:800}
+.chip.owe-hi,.sheet .chip.owe-hi{background:color-mix(in srgb,#EF4444 13%,var(--card));border-color:color-mix(in srgb,#EF4444 40%,transparent);color:var(--ink)}
+.chip.owe-hi small{color:#F87171;opacity:1;font-weight:800}
+.chip.zero,.sheet .chip.zero{opacity:.6}
+.chip.owed-hi.on,.sheet .chip.owed-hi.on,.chip.owe-hi.on,.sheet .chip.owe-hi.on,.chip.zero.on,.sheet .chip.zero.on{background:var(--ink);color:var(--bg);border-color:var(--ink);opacity:1}
+.chip.owed-hi.on small,.sheet .chip.owed-hi.on small,.chip.owe-hi.on small,.sheet .chip.owe-hi.on small{color:inherit;opacity:.85}
 .chip.emo{font-size:1.25rem;width:46px;justify-content:center;padding:0}
 .chip.sw{width:36px;min-height:36px;height:36px;padding:0;border:3px solid var(--card)!important;box-shadow:0 0 0 1px var(--line)}
 .chip.sw.on{box-shadow:0 0 0 2.5px var(--ink)}
@@ -578,7 +585,7 @@ const FEEDBACK = { url: 'https://script.google.com/macros/s/AKfycbySVWBIS19EnBmG
 const fbOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(FEEDBACK.url);
 const cloudOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(CLOUD.url) && /\.apps\.googleusercontent\.com$/.test(CLOUD.clientId);
 const APP_V = 8;
-const APP_BUILD = '2026-12-27 b45';
+const APP_BUILD = '2026-12-27 b47';
 const POS = new Set(['Add', 'Opening', 'Merge In', 'Move In']);
 const LUP = new Set(['Borrow', 'Lend', 'Opening']);
 const LACC = { Borrow: 1, Receive: 1, Lend: -1, Repay: -1 };
@@ -1926,7 +1933,8 @@ function compose(kind, id, dup) {
   const exLoans = editing && kind === 'exp' ? S.loan.filter(l => l.ref === id && l.action === 'Lend') : [];
   const exSplitAmts = {}; exLoans.forEach(l => { exSplitAmts[l.person] = r2((exSplitAmts[l.person] || 0) + (+l.amount || 0)); });
   const exSplitTotal = r2(exLoans.reduce((s, l) => s + (+l.amount || 0), 0));
-  U.c = { mine: !!v.mine, kind, id: editing ? id : null, orig: editing ? JSON.parse(JSON.stringify(src)) : null, cat: v.category || S.prefs.lastCat || visCats()[0].name, acc: v.account || def(kind), from: v.from || def(kind), to: v.to || '', src: v.source || S.cfg.sources[0], type: v.type || S.cfg.invTypes[0], splitOn: exLoans.length > 0, split: Object.keys(exSplitAmts), splitMe: exLoans.length ? (+v.amount > 0) : true, splitMode: exLoans.length > 1 ? 'cust' : 'eq', splitAmts: exSplitAmts, splitStep: 0, photo: null };
+  const exTrfGoal = editing && kind === 'trf' ? S.goal.find(g => g.ref === id && g.action === 'Release') : null;
+  U.c = { mine: !!v.mine, kind, id: editing ? id : null, orig: editing ? JSON.parse(JSON.stringify(src)) : null, trfSeg: exTrfGoal ? { m: 'goal', g: exTrfGoal.goalId } : { m: 'free' }, cat: v.category || S.prefs.lastCat || visCats()[0].name, acc: v.account || def(kind), from: v.from || def(kind), to: v.to || '', src: v.source || S.cfg.sources[0], type: v.type || S.cfg.invTypes[0], splitOn: exLoans.length > 0, split: Object.keys(exSplitAmts), splitMe: exLoans.length ? (+v.amount > 0) : true, splitMode: exLoans.length > 1 ? 'cust' : 'eq', splitAmts: exSplitAmts, splitStep: 0, photo: null };
   if (!visCats().some(c => c.name === U.c.cat) && !v.category) U.c.cat = visCats()[0].name;
   if (kind === 'trf' && !U.c.to) U.c.to = (S.accounts.find(a => !a.archived && a.name !== U.c.from) || {}).name || '';
   if (kind === 'inv' && !src) { const ia = live(a => a.type === 'investment')[0]; U.c.to = ia ? ia.name : ''; }
@@ -1949,7 +1957,7 @@ function compose(kind, id, dup) {
     h += `<div class="lbl">Source</div>` + chipsOf('src', uniq(S.cfg.sources.concat(v.source || [])).map(x => ({ v: x, l: esc(x) })), U.c.src);
   } else if (kind === 'trf') {
     h += `<div class="chips" style="margin-top:12px"><button class="chip" data-act="trPreset" data-p="atm">🏧 ATM withdrawal</button><button class="chip" data-act="trPreset" data-p="dep">💵 Cash deposit</button>${S.accounts.some(a => a.type === 'card' && !a.archived) ? '<button class="chip" data-act="trPreset" data-p="card">💳 Pay card bill</button>' : ''}</div>`;
-    h += `<div class="lbl">From</div>` + accChips('from', U.c.from, () => true) + `<div class="lbl">To</div>` + accChips('to', U.c.to, () => true);
+    h += `<div class="lbl">From</div>` + accChips('from', U.c.from, () => true) + `<div id="trfSegBox"></div><div class="lbl">To</div>` + accChips('to', U.c.to, () => true);
   } else {
     h += `<div class="lbl">Type</div>` + chipsOf('type', uniq(S.cfg.invTypes.concat(v.type || [])).map(x => ({ v: x, l: esc(x) })), U.c.type);
     h += `<div class="lbl">Paid from</div>` + accChips('from', U.c.from, spendable);
@@ -1986,7 +1994,7 @@ ACT.tagAdd = el => { const i = $('#cRem'), t = el.dataset.v; if (tagsOf(i.value)
 ACT.cKind = el => { U.keepAmt = $('#cAmt').value; compose(el.dataset.k); };
 function syncChips() { $$('#sheet [data-act=pick]').forEach(b => { const o = U[b.dataset.o || 'c']; if (o) b.classList.toggle('on', o[b.dataset.f] === b.dataset.v); }); }
 ACT.pick = el => {
-  const o = U[el.dataset.o || 'c']; if (!o) return; o[el.dataset.f] = el.dataset.v; if (!el.dataset.o && ['cat', 'acc', 'src', 'from', 'to'].includes(el.dataset.f)) o.touched = true; syncChips(); buzz(6);
+  const o = U[el.dataset.o || 'c']; if (!o) return; o[el.dataset.f] = el.dataset.v; if (!el.dataset.o && ['cat', 'acc', 'src', 'from', 'to'].includes(el.dataset.f)) { o.touched = true; if (el.dataset.f === 'from') o.trfSeg = { m: 'free' }; } syncChips(); buzz(6);
   if (!el.dataset.o) updCompose();
   if (el.dataset.o === 'rm') rmStepCalc();
   if (el.dataset.o === 'a' && el.dataset.f === 'type') { const c = el.dataset.v === 'card'; if ($('#aCardBox')) $('#aCardBox').hidden = !c; if ($('#aBalBox')) $('#aBalBox').hidden = c; }
@@ -2206,7 +2214,9 @@ function updCompose() {
   const raw = $('#cAmt').value, a = parseAmt(raw);
   const oAcc = c.kind === 'exp' || c.kind === 'inc' ? c.acc : '';
   $('#amtHint').textContent = (/\d[+\-]/.test(raw) && a > 0 ? '= ' + fmtINR(a, 'x') : '') + (oAcc && isOthers(oAcc) ? (c.mine ? '  👥 From ' + oAcc + "'s money · you'll owe it back" : '  👥 ' + oAcc + "'s money: not counted as yours") : '');
-  const lbl = { exp: c.cat, inc: c.src, trf: (c.from || '?') + ' → ' + (c.to || '?'), inv: c.type }[c.kind];
+  if (c.kind === 'trf') trfSegBox(a);
+  const segTag = c.kind === 'trf' && c.trfSeg ? (c.trfSeg.m === 'surplus' ? ' (Surplus)' : c.trfSeg.m === 'goal' ? ' (' + ((goalById(c.trfSeg.g) || {}).name || 'Goal') + ')' : '') : '';
+  const lbl = { exp: c.cat, inc: c.src, trf: (c.from || '?') + segTag + ' → ' + (c.to || '?'), inv: c.type }[c.kind];
   $('#cSave').textContent = (c.id ? 'Update' : 'Save') + (a > 0 ? ' ' + fmtINR(a, 'x') : '') + ' · ' + lbl;
   if (c.kind === 'exp') {
     $('#remSug').innerHTML = noteSugChips(c.cat, ($('#cRem') || {}).value || '', 'sug', 'tagAdd');
@@ -2376,7 +2386,33 @@ ACT.cSave = async () => {
   let row, sheet, out = null;
   if (c.kind === 'exp') { if (!c.acc) return toast('Pick an account'); row = { id, ts, account: c.acc, amount: a, category: c.cat, remarks: rem, photo: c.orig ? (c.orig.photo || '') : '', payee: c.orig ? (c.orig.payee || '') : '', mine: isOthers(c.acc) && !!c.mine }; sheet = 'Expenses'; out = c.acc; }
   else if (c.kind === 'inc') { if (!c.acc) return toast('Pick an account'); row = { id, ts, account: c.acc, amount: a, source: c.src, remarks: rem, payee: c.orig ? (c.orig.payee || '') : '' }; sheet = 'Income'; }
-  else if (c.kind === 'trf') { if (!c.from || !c.to) return toast('Pick both accounts'); if (c.from === c.to) return toast('From and To must be different'); row = { id, ts, from: c.from, to: c.to, amount: a, remarks: rem }; sheet = 'Transfers'; out = c.from; }
+  else if (c.kind === 'trf') {
+    if (!c.from || !c.to) return toast('Pick both accounts');
+    if (c.from === c.to) return toast('From and To must be different');
+    const seg = c.trfSeg || { m: 'free' };
+    let trfRem = rem;
+    if (seg.m === 'surplus') {
+      if (surplusOf(c.from) <= 0.004) return toast('No Surplus left in ' + c.from);
+      if (!trfRem || /^self transfer$/i.test(trfRem)) trfRem = 'Self transfer (from Surplus)';
+    } else if (seg.m === 'goal') {
+      const gg = goalById(seg.g);
+      if (!gg) return toast('Pick a valid goal');
+      const exG = c.id ? S.goal.filter(x => x.ref === c.id && x.goalId === gg.id && x.account === c.from && x.action === 'Release').reduce((s, x) => s + (+x.amount || 0), 0) : 0;
+      const gRoom = r2(((C.gIn[gg.id] || {})[c.from] || 0) + exG);
+      if (a > gRoom + 0.004) return toast('Only ' + fmtINR(gRoom) + ' is in ' + gg.name + ' inside ' + c.from);
+      if (!trfRem || /^self transfer$/i.test(trfRem)) trfRem = 'From ' + gg.name;
+    } else {
+      const acF = acc(c.from);
+      if (acF && acF.type !== 'card' && ts >= (acF.openingDate || '')) {
+        let effFree = free(c.from);
+        if (c.orig && c.orig.from === c.from) effFree = r2(effFree + c.orig.amount);
+        if (c.orig && c.orig.to === c.from) effFree = r2(effFree - c.orig.amount);
+        const hasSegs = surplusOf(c.from) > 0.004 || (C.held[c.from] || 0) > 0.004 || pockets(c.from).some(p => (C.bal[p.name] || 0) > 0.004);
+        if (hasSegs && r2(effFree - a) < -0.004 && !confirm(c.from + ' only has ' + fmtINR(effFree) + ' free (money is in Surplus / Goals / pockets).\n\nPush free balance to ' + fmtINR(r2(effFree - a)) + ' anyway?')) return;
+      }
+    }
+    row = { id, ts, from: c.from, to: c.to, amount: a, remarks: trfRem }; sheet = 'Transfers'; out = c.from;
+  }
   else { if (!c.from) return toast('Pick an account'); row = { id, ts, from: c.from, amount: a, type: c.type, name: ($('#cName').value || '').trim(), to: c.to || '', remarks: rem }; sheet = 'Investments'; out = c.from; }
   const gLink = c.id ? S.goal.filter(g => g.ref === c.id) : [];
   if (gLink.length && c.kind === 'exp') {
@@ -2428,7 +2464,19 @@ ACT.cSave = async () => {
       }
     }
   } else ops.unshift(up(sheet, row));
-  gLink.forEach(g => ops.push(up('GoalLog', Object.assign({}, g, { amount: a, ts }))));
+  if (c.kind === 'trf') {
+    const seg = c.trfSeg || { m: 'free' };
+    gLink.forEach(g => ops.push(del('GoalLog', g.id)));
+    if (seg.m === 'surplus') {
+      const sp0 = surplusOf(c.from), useSp = r2(Math.min(sp0, a)), spNew = r2(Math.max(0, sp0 - useSp));
+      const spCfgNew = Object.assign({}, S.cfg.surplus || {}, { [c.from]: spNew });
+      if (spNew <= 0.004) delete spCfgNew[c.from];
+      ops.push(cfgOp('surplus', spCfgNew));
+    } else if (seg.m === 'goal') {
+      const gg = goalById(seg.g);
+      if (gg) ops.push(up('GoalLog', { id: uid('L'), ts, goal: gg.name, amount: a, account: c.from, goalId: gg.id, action: 'Release', remarks: 'Transfer to ' + c.to, ref: id }));
+    }
+  } else gLink.forEach(g => ops.push(up('GoalLog', Object.assign({}, g, { amount: a, ts }))));
   /* spent someone's held money for myself → I owe them (linked Borrow, no bank movement) */
   if (c.kind === 'exp') {
     const bl = c.id ? S.loan.filter(l => l.ref === c.id && l.action === 'Borrow') : [];
@@ -3964,16 +4012,17 @@ function pendForm() {
     if (P.act === 'exp') { h += `<div class="lbl">Category</div><div class="chips wrap">${visCats().map(c => chip('cat', c.name, c.icon + ' ' + esc(c.name))).join('')}</div>`;
       h += `<div class="chips wrap" style="margin-top:10px"><button class="chip ${P.splitOn && P.splitMe !== false ? 'on' : ''}" data-act="pdSplitT">👥 Split bill</button><button class="chip ${P.splitOn && P.splitMe === false ? 'on' : ''}" data-act="pdForSomeone">🤝 Paid for someone</button>${S.url && S.key ? `<button class="chip ${P.photo ? 'on' : ''}" data-act="pdPhotoPick">📷 ${P.photo ? 'Photo added ✓' : 'Add bill photo'}</button><input type="file" accept="image/*" id="pdPhoto" hidden>` : ''}</div>${pdSplitHtml(P, p)}`;
       const rm = P.rem && S.rem.find(r => r.id === P.rem); if (rm) { const diffAmt = Math.abs(remAmt(rm) - curAmt) > 0.01; h += `<div class="box" style="border-color:color-mix(in srgb,var(--green) 35%,var(--line));margin-top:8px"><div class="hint green" style="margin:0">🔁 Matches subscription <b>${esc(rm.name)}</b> (${inr(remAmt(rm))}) · approving marks it paid & moves next due to <b>${dLabel(nextAfter(rm.next, rm.every, rm.unit))}</b></div>${diffAmt ? `<label class="check" style="margin-top:6px"><input type="checkbox" data-in="pdRemUpd" ${P.remUpdAmt !== false ? 'checked' : ''}> Update ${esc(rm.name)} plan amount to <b>${inr(curAmt)}</b> for future months</label>` : ''}</div>`; } }
-    if (['lend', 'repay', 'back', 'borrow'].includes(P.act)) { const dir = ['lend', 'back'].includes(P.act) ? 'owed' : 'owe', ls = S.loans.filter(l => !l.archived && l.dir === dir);
+    if (['lend', 'repay', 'back', 'borrow'].includes(P.act)) { const dir = ['lend', 'back'].includes(P.act) ? 'owed' : 'owe', ls = S.loans.filter(l => !l.archived && l.dir === dir).sort((a, b) => { const da = Math.max(0, C.lout[a.id] || 0), db = Math.max(0, C.lout[b.id] || 0); return (db - da) || a.name.localeCompare(b.name); });
+      const hiCls = dir === 'owed' ? 'owed-hi' : 'owe-hi';
       if (P.act === 'back') {
         if (P.loan && P.loan !== 'new' && !P.loans.length) { P.loans = [P.loan]; P.loanAmts = { [P.loan]: curAmt }; }
         const selSum = r2((P.loans || []).reduce((s, id) => s + (+P.loanAmts[id] || 0), 0));
-        h += `<div class="lbl">Who owes you <small class="mute">(tap 1 or more if 1 payment settled a group)</small></div><div class="chips wrap">${ls.map(l => `<button class="chip ${P.loans.includes(l.id) ? 'on' : ''}" data-act="pdBackPick" data-id="${l.id}">👤 ${esc(l.name)}${(C.lout[l.id] || 0) > .004 ? ' <small>' + inr(C.lout[l.id], 1) + '</small>' : ''}</button>`).join('')}${chip('loan', 'new', '+ New person')}</div>`;
+        h += `<div class="lbl">Who owes you <small class="mute">(highest owed first · tap 1 or more)</small></div><div class="chips wrap">${ls.map(l => { const ow = Math.max(0, C.lout[l.id] || 0); return `<button class="chip ${ow > .004 ? hiCls : 'zero'} ${P.loans.includes(l.id) ? 'on' : ''}" data-act="pdBackPick" data-id="${l.id}">👤 ${esc(l.name)}${ow > .004 ? ' <small>' + inr(ow, 1) + '</small>' : ''}</button>`; }).join('')}${chip('loan', 'new', '+ New person')}</div>`;
         if (P.loan === 'new') h += `<input id="pdPerson" value="${esc(p.payee)}" placeholder="Name">`;
         else if (P.loans.length === 1) { const l0 = loanById(P.loans[0]), ow0 = r2(Math.max(0, C.lout[P.loans[0]] || 0)), ex0 = r2(curAmt - ow0); if (l0 && ow0 > 0 && ex0 > 0.004) h += `<div class="hint amber" style="margin-top:6px">💸 ${esc(l0.name)} owes ${inr(ow0)} and paid ${inr(curAmt)} (<b>+${inr(ex0)} extra</b>). Either tap another person above to transfer it, or keep it as income:</div><div class="chips wrap" style="margin-top:6px"><button class="chip ${P.extraInc ? 'on' : ''}" data-act="pdExtraInc">💰 Save extra ${inr(ex0)} as Income (Other)</button></div>`; }
         else if (P.loans.length > 1) h += `<div class="box" style="margin-top:8px"><div class="chips" style="margin-bottom:6px"><button class="chip" data-act="pdBackEq">÷ Split ${inr(curAmt, 1)} equally (${P.loans.length})</button></div>${P.loans.map(id => { const l = loanById(id); if (!l) return ''; return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0"><span style="font-size:.88rem;font-weight:700">${esc(l.name)} <small class="mute">(owes ${inr(C.lout[id] || 0, 1)})</small></span><input inputmode="decimal" class="pd-la" data-id="${id}" data-in="pdBackAmt" data-enter="1" value="${P.loanAmts[id] || ''}" style="width:96px;text-align:right;padding:8px 10px"></div>`; }).join('')}<div class="hint" id="pdBackHint" style="margin-top:4px">Allocated <b>${inr(selSum)}</b>${Math.abs(selSum - curAmt) <= .01 ? ' ✓ matches total' : ` of ${inr(curAmt)}`}</div></div>`;
       } else {
-        h += `<div class="lbl">${dir === 'owed' ? 'Who owes you' : 'Who you owe'}</div><div class="chips wrap">${ls.map(l => chip('loan', l.id, '👤 ' + esc(l.name))).join('')}${chip('loan', 'new', '+ New person')}</div>${P.loan === 'new' ? `<input id="pdPerson" value="${esc(p.payee)}" placeholder="Name">` : ''}`;
+        h += `<div class="lbl">${dir === 'owed' ? 'Who owes you' : 'Who you owe'} <small class="mute">(highest first)</small></div><div class="chips wrap">${ls.map(l => { const ow = Math.max(0, C.lout[l.id] || 0); return `<button class="chip ${ow > .004 ? hiCls : 'zero'} ${P.loan === l.id ? 'on' : ''}" data-act="pdSet" data-f="loan" data-v="${esc(l.id)}">👤 ${esc(l.name)}${ow > .004 ? ' <small>' + inr(ow, 1) + '</small>' : ''}</button>`; }).join('')}${chip('loan', 'new', '+ New person')}</div>${P.loan === 'new' ? `<input id="pdPerson" value="${esc(p.payee)}" placeholder="Name">` : ''}`;
       }
       if (P.loan === 'new' && ['repay', 'back'].includes(P.act)) { const ea = P.early || ''; h += `<div class="lbl">${P.act === 'repay' ? 'You borrowed this earlier in' : 'You lent this earlier from'}</div><div class="chips wrap">${accs.map(a => `<button class="chip ${ea === a.name ? 'on' : ''}" data-act="pdSet" data-f="early" data-v="${esc(a.name)}">${(a.others ? '👥' : ACC_T[a.type][0]) + ' ' + esc(a.name)}</button>`).join('')}<button class="chip ${ea === '' ? 'on' : ''}" data-act="pdSet" data-f="early" data-v="">Not tracked</button></div><div class="hint">Logs the earlier ${P.act === 'repay' ? 'borrow' : 'loan'} too, so ${P.act === 'repay' ? 'this repay settles it' : 'this settles it'}. "Not tracked" keeps your balances as they are; pick an account only if that money came into it and you never logged it.</div>`; }
     }
@@ -7107,25 +7156,87 @@ function trfNeedsSource(fromAcc, amount) {
   return sp > 0.004 || pks.length > 0 || (C.held[fromAcc] || 0) > 0.004;
 }
 
+function goalsInAcc(accName, includeRefId) {
+  return S.goals.filter(g => !g.archived).map(g => {
+    const ex = includeRefId ? S.goal.filter(x => x.ref === includeRefId && x.goalId === g.id && x.account === accName && x.action === 'Release').reduce((s, x) => s + (+x.amount || 0), 0) : 0;
+    return { g, bal: r2(((C.gIn[g.id] || {})[accName] || 0) + ex) };
+  }).filter(x => x.bal > 0.004);
+}
+
+function trfSegBox(amt) {
+  const box = $('#trfSegBox'); if (!box || !U.c || U.c.kind !== 'trf') return;
+  const c = U.c, from = c.from;
+  if (!from) { box.innerHTML = ''; return; }
+  const sp = surplusOf(from);
+  const gList = goalsInAcc(from, c.id);
+  const pks = pockets(from).filter(p => (C.bal[p.name] || 0) > 0.004);
+  if (sp <= 0.004 && !gList.length && !pks.length) { box.innerHTML = ''; return; }
+  let effFree = free(from);
+  if (c.orig && c.orig.from === from) effFree = r2(effFree + c.orig.amount);
+  if (c.orig && c.orig.to === from) effFree = r2(effFree - c.orig.amount);
+  const a = r2(amt || parseAmt(($('#cAmt') || {}).value || ''));
+  const lowFree = a > 0 && r2(effFree - a) < -0.004;
+  const seg = c.trfSeg || { m: 'free' };
+  let h = `<div class="lbl" style="margin-top:10px">From segment in ${esc(from)}</div>`;
+  if (lowFree && seg.m === 'free') {
+    h += `<div class="hint" style="margin:0 0 8px;color:#F59E0B">⚠️ <b>${esc(from)}</b> only has <b>${inr(effFree)}</b> free to spend — pick Surplus, a Goal, or a pocket below so free balance doesn't go negative.</div>`;
+  }
+  h += `<div class="chips wrap">`;
+  h += `<button class="chip ${seg.m === 'free' ? 'on' : ''}" data-act="trfSeg" data-m="free">🏦 Free <small class="${effFree < 0 || lowFree ? 'red' : ''}">${inr(effFree, 1)}</small></button>`;
+  if (sp > 0.004) {
+    h += `<button class="chip ${seg.m === 'surplus' ? 'on' : ''}" data-act="trfSeg" data-m="surplus">💎 Surplus <small class="green">${inr(sp, 1)}</small></button>`;
+  }
+  gList.forEach(({ g, bal }) => {
+    const on = seg.m === 'goal' && seg.g === g.id;
+    h += `<button class="chip ${on ? 'on' : ''}" data-act="trfSeg" data-m="goal" data-g="${esc(g.id)}">${esc(g.emoji || '🎯')} ${esc(g.name)} <small>${inr(bal, 1)}</small></button>`;
+  });
+  pks.forEach(p => {
+    const pb = r2(C.bal[p.name] || 0);
+    h += `<button class="chip" data-act="trfSeg" data-m="pocket" data-p="${esc(p.name)}">👥 ${esc(p.name)} <small>${inr(pb, 1)}</small></button>`;
+  });
+  h += `</div>`;
+  box.innerHTML = h;
+}
+
+ACT.trfSeg = el => {
+  if (!U.c || U.c.kind !== 'trf') return;
+  const m = el.dataset.m;
+  if (m === 'pocket') {
+    U.c.from = el.dataset.p;
+    U.c.trfSeg = { m: 'free' };
+    syncChips();
+  } else if (m === 'goal') {
+    U.c.trfSeg = { m: 'goal', g: el.dataset.g };
+  } else {
+    U.c.trfSeg = { m };
+  }
+  buzz(6);
+  updCompose();
+};
+
 function openTrfSourceSheet(ctx) {
   U.trfSrc = ctx;
   const from = ctx.from, to = ctx.to, amt = r2(ctx.amount);
   const fr = free(from), sp = surplusOf(from);
+  const gList = goalsInAcc(from);
   const pks = pockets(from).filter(p => (C.bal[p.name] || 0) > 0.004);
-  const gHeld = r2(C.held[from] || 0);
   let h = `<div class="hint" style="margin-top:0"><b>${esc(from)}</b> only has <b class="red">${inr(fr)}</b> free to spend, so moving <b>${inr(amt)}</b> directly would push it negative. Pick where this money actually came from:</div><div class="group">`;
   if (sp > 0.004) {
     const useSp = r2(Math.min(sp, amt));
     const remFr = r2(amt - useSp);
     h += `<button class="item" data-act="trfPickSrc" data-mode="surplus"><span class="av" style="--c:#10B981">💎</span><span class="mid"><b>${esc(from)} · Surplus</b><small>Available ${inr(sp)}${remFr > 0.004 ? ' · uses ' + inr(useSp) + ' surplus + ' + inr(remFr) + ' free' : ' · keeps ' + esc(from) + ' free at ' + inr(fr)}</small></span><span class="amt green">${inr(sp)}</span></button>`;
   }
+  gList.forEach(({ g, bal }) => {
+    const useG = r2(Math.min(bal, amt));
+    const remFr = r2(amt - useG);
+    h += `<button class="item" data-act="trfPickSrc" data-mode="goal" data-g="${esc(g.id)}"><span class="av" style="--c:#F59E0B">${esc(g.emoji || '🎯')}</span><span class="mid"><b>${esc(g.name)} (goal in ${esc(from)})</b><small>Available ${inr(bal)}${remFr > 0.004 ? ' · uses ' + inr(useG) + ' goal + ' + inr(remFr) + ' free' : ' · keeps ' + esc(from) + ' free at ' + inr(fr)}</small></span><span class="amt">${inr(bal)}</span></button>`;
+  });
   pks.forEach(p => {
     const pb = r2(C.bal[p.name] || 0);
     h += `<button class="item" data-act="trfPickSrc" data-mode="pocket" data-n="${esc(p.name)}"><span class="av" style="--c:#6366F1">👥</span><span class="mid"><b>${esc(p.name)} (pocket in ${esc(from)})</b><small>Transfers ${inr(amt)} from ${esc(p.name)} → ${esc(to)}</small></span><span class="amt">${inr(pb)}</span></button>`;
   });
   h += `<button class="item" data-act="trfPickSrc" data-mode="force"><span class="av" style="--c:#EF4444">🏦</span><span class="mid"><b>${esc(from)} · Free balance anyway</b><small class="red">Will make ${esc(from)} free balance ${inr(r2(fr - amt))}</small></span><span class="amt red">${inr(fr)}</span></button>`;
   h += `</div>`;
-  if (gHeld > 0.004) h += `<div class="hint">🎯 You also have <b>${inr(gHeld)}</b> reserved in Goals inside ${esc(from)}. If this came from a goal, withdraw from that goal under <b>Plan → Goals</b> first.</div>`;
   openSheet('Where did ' + inr(amt) + ' come from?', h);
 }
 
@@ -7149,6 +7260,22 @@ ACT.trfPickSrc = el => {
       commit(ops); buzz(14);
       toast('Moved ' + fmtINR(amt) + ' from ' + from + ' Surplus → ' + to, 'Undo', () => {
         commit([cfgOp('surplus', spCfgOld), del('Transfers', id), up('Pending', Object.assign({}, x.d, { status: 'new', done: '' })), up('Pending', Object.assign({}, x.c, { status: 'new', done: '' }))]);
+      });
+    } else if (mode === 'goal') {
+      const gg = goalById(el.dataset.g);
+      if (!gg) return toast('Goal not found');
+      const gAvail = r2((C.gIn[gg.id] || {})[from] || 0);
+      const useG = r2(Math.min(gAvail, amt));
+      const id = 'S' + x.d.id.slice(1), gid = uid('L');
+      const ops = [
+        up('Transfers', { id, ts: x.ts, from, to, amount: amt, remarks: 'Self transfer (from ' + gg.name + ')' }),
+        up('GoalLog', { id: gid, ts: x.ts, goal: gg.name, amount: useG, account: from, goalId: gg.id, action: 'Release', remarks: 'Transfer to ' + to, ref: id }),
+        up('Pending', Object.assign({}, x.d, { status: 'done', done: id, account: from })),
+        up('Pending', Object.assign({}, x.c, { status: 'done', done: id, account: to }))
+      ];
+      commit(ops); buzz(14);
+      toast('Moved ' + fmtINR(amt) + ' from ' + gg.name + ' → ' + to, 'Undo', () => {
+        commit([del('Transfers', id), del('GoalLog', gid), up('Pending', Object.assign({}, x.d, { status: 'new', done: '' })), up('Pending', Object.assign({}, x.c, { status: 'new', done: '' }))]);
       });
     } else if (mode === 'pocket') {
       const pkName = el.dataset.n;
