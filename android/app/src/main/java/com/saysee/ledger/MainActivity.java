@@ -679,6 +679,15 @@ public class MainActivity extends AppCompatActivity {
                 PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
                 o.put("battery", pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()));
                 o.put("bio", BiometricManager.from(MainActivity.this).canAuthenticate(authenticators()) == BiometricManager.BIOMETRIC_SUCCESS);
+                String enabledNotif = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+                o.put("notifAccess", enabledNotif != null && enabledNotif.contains(getPackageName()));
+                o.put("brand", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
+                o.put("model", Build.MODEL == null ? "" : Build.MODEL);
+                o.put("sdk", Build.VERSION.SDK_INT);
+                try {
+                    android.content.pm.PackageInfo wv = androidx.webkit.WebViewCompat.getCurrentWebViewPackage(MainActivity.this);
+                    o.put("webviewVer", wv == null ? "" : wv.versionName);
+                } catch (Throwable ignored) { }
                 return o.toString();
             } catch (Exception e) {
                 return "{}";
@@ -737,6 +746,39 @@ public class MainActivity extends AppCompatActivity {
                 } catch (Exception e) {
                     try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (Exception ignored) { }
                 }
+            });
+        }
+
+        /** Opens Android Notification Access so BankNotifListener can read bank alerts even when SMS permission is restricted. */
+        @JavascriptInterface
+        public void openNotifAccess() {
+            ui.post(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                } catch (Exception e) {
+                    openAppSettings();
+                }
+            });
+        }
+
+        /** Opens OEM Autostart screen on Xiaomi/Vivo/Oppo/Realme/OnePlus, falling back to App Info. */
+        @JavascriptInterface
+        public void openAutostart() {
+            ui.post(() -> {
+                Intent[] oem = new Intent[] {
+                    new Intent().setComponent(new android.content.ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
+                    new Intent().setComponent(new android.content.ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
+                    new Intent().setComponent(new android.content.ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
+                    new Intent().setComponent(new android.content.ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
+                    new Intent().setComponent(new android.content.ComponentName("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity")),
+                    new Intent().setComponent(new android.content.ComponentName("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"))
+                };
+                for (Intent it : oem) {
+                    try {
+                        if (getPackageManager().resolveActivity(it, 0) != null) { startActivity(it); return; }
+                    } catch (Exception ignored) { }
+                }
+                openAppSettings();
             });
         }
 

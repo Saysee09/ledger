@@ -7,7 +7,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.os.Build;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -140,9 +144,19 @@ public final class SmsStore {
         Intent open = new Intent(c, MainActivity.class).putExtra(MainActivity.EXTRA_PENDING, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        String rawTitle = promise ? amt + "refund on the way" : cardPay ? amt + "card payment received · tap to confirm" : amt + (in ? "received" : "paid") + " · tap to sort";
+        /* Truecaller-style color accent: Red for money paid/debited, Green for received/credited, Indigo for refund/card info */
+        int accent = (promise || cardPay) ? Color.parseColor("#4F46E5") : (in ? Color.parseColor("#2E7D32") : Color.parseColor("#E53935"));
+        CharSequence styledTitle = rawTitle;
+        if (!amt.isEmpty()) {
+            SpannableString sp = new SpannableString(rawTitle);
+            sp.setSpan(new ForegroundColorSpan(accent), 0, amt.trim().length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            styledTitle = sp;
+        }
         android.app.Notification n = new android.app.Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_rupee)
-                .setContentTitle(promise ? amt + "refund on the way" : cardPay ? amt + "card payment received · tap to confirm" : amt + (in ? "received" : "paid") + " · tap to sort")
+                .setColor(accent)
+                .setContentTitle(styledTitle)
                 .setContentText(promise ? "Brokeless will watch for it and tell you if it's late" : "Brokeless saved this bank message for you")
                 .setAutoCancel(true)
                 .setContentIntent(pi)
