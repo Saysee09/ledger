@@ -1,3 +1,15 @@
+## Brokeless v9.4 · What's new
+
+- **📲 Cross-phone bank alert support (Android 13–16 & Xiaomi/Vivo/Oppo/Realme)**: added a **Notification Access** fallback (`BankNotifListener`) alongside SMS so bank/UPI alerts are caught even on phones that restrict SMS reading, plus a guided **Cross-Phone Setup** screen with one-tap OEM Autostart and Battery Optimization shortcuts
+- **🔴🟢 Color-coded payment alerts**: bank notifications now highlight money paid in **red** and money received in **green** so you can tell debits from credits at a glance
+- **💎 Smart Transfer Segment Picker**: when transferring from an account with ₹0 free balance (e.g. money kept in **Surplus**, **Goals**, or **Pockets** like Mom), both **Auto Self-Transfer** and **New/Edit Transfer** let you pick the exact segment so your free balance never accidentally goes negative
+- **👥 Sorted & color-coded "Who owes you" chips**: Money Received and Loan pickers now sort **highest owed first** with high-contrast green/red chips and dimmed settled (`₹0`) names at the bottom
+- **🛡️ Daily Safe-to-Spend**: calculates how much you can safely spend per day based on your free balance, upcoming bills, and days left to payday
+- **💬 1-Tap WhatsApp Nudge + UPI Link**: remind friends who owe you with a pre-filled WhatsApp message and optional UPI payment link
+- **⚡ Auto-File Rules & Smart Note Suggestions**: auto-file repeat daily spends, get type-ahead note predictions as you type, and merge multiple payments cleanly without splitting
+- **💳 Credit Card Cycle Tracker & Office/Tax Pack**: view statement/due cycles and utilization at a glance, and tag `#office`, `#tax-80c`, `#tax-80d`, or `#tax-hra` expenses for quick export
+- **🧾 Dedicated Warranties Vault & Encrypted Backup**: keep product warranties with receipt photos (stored safely via IndexedDB) and export/restore encrypted backups offline
+
 ## Brokeless v9.3 · What's new
 
 - **📆 Turn a card purchase into EMI**: open the purchase (e.g. Mobile ₹17,268 on ICICI Credit Card) → **📆 Turn into EMI** → pick months (3/6/9/12/18/24 or any) and type the EMI from your bank. It shows the total you pay and the **extra (interest + fees)**. The purchase stays in your spending on the day you bought it; the card gets it back (the bank moves it off this bill) and **each month's EMI is logged by itself on the card's bill day**, so the card's "what you owe" matches the bank. The card's limit use still counts the EMI amount left
