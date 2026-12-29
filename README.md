@@ -7,8 +7,8 @@ Zero ads. Zero tracking. All your data stays on your device (with optional sync 
 
 ### Download & Use
 
-- **Android APK (Latest):** [Download ledger.apk](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FSaysee09%2Fledger%2Freleases%2Flatest%2Fdownload%2Fledger.apk) *(Android 8.0 – Android 16)*
-- **All Releases & Changelog:** [View Latest Release](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FSaysee09%2Fledger%2Freleases%2Flatest)
+- **Android APK (Latest):** [**Download `ledger.apk`**](https://github.com/Saysee09/ledger/releases/latest/download/ledger.apk) *(Android 8.0 – Android 16)*
+- **All Releases & Changelog:** [View Latest Release](https://github.com/Saysee09/ledger/releases/latest)
 - **Web App (Browser / iPhone / Desktop):** [saysee09.github.io/ledger](https://saysee09.github.io/ledger)
 - **Privacy Policy:** [Read Privacy Policy](https://saysee09.github.io/ledger/privacy.html)
 
@@ -29,7 +29,7 @@ Zero ads. Zero tracking. All your data stays on your device (with optional sync 
 ### How to Install on Android (2 Minutes)
 
 1. **Download & install the APK**  
-   Tap [Download ledger.apk](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FSaysee09%2Fledger%2Freleases%2Flatest%2Fdownload%2Fledger.apk) and open the file. If Android or Play Protect asks, tap **Allow from this source** / **Install anyway**.
+   Tap [**Download `ledger.apk`**](https://github.com/Saysee09/ledger/releases/latest/download/ledger.apk) and open the file. If Android or Play Protect asks, tap **Allow from this source** / **Install anyway**.
 
 2. **Unlock auto-tracking on Android 13, 14, 15, or 16** *(one-time step for sideloaded apps)*  
    Open your phone's **Settings → Apps → Brokeless → `⋮` (top right) → Allow restricted settings**.
@@ -44,5 +44,5 @@ Zero ads. Zero tracking. All your data stays on your device (with optional sync 
 ### Notes for Early Testers
 
 - **Offline by default:** You can start tracking immediately without signing in.
-- **Google Drive Sync:** While Google OAuth verification is in testing mode, ask to have your Gmail added as a tester if you want automatic Google Drive Sheet sync.
+- **Google Drive Sync:** Optionally connects straight to a private Google Sheet inside your own Google Drive (`drive.file` scope — Brokeless can only access the single Sheet it creates).
 - **Feedback:** Spot a bank SMS that didn't parse or have an idea? Open an issue in this repo or share feedback directly.
