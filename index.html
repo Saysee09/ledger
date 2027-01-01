@@ -585,7 +585,7 @@ const FEEDBACK = { url: 'https://script.google.com/macros/s/AKfycbySVWBIS19EnBmG
 const fbOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(FEEDBACK.url);
 const cloudOk = () => /^https:\/\/script\.google\.com\/.+\/exec$/.test(CLOUD.url) && /\.apps\.googleusercontent\.com$/.test(CLOUD.clientId);
 const APP_V = 8;
-const APP_BUILD = '2026-12-27 b47';
+const APP_BUILD = '2027-01-01 b48';
 const POS = new Set(['Add', 'Opening', 'Merge In', 'Move In']);
 const LUP = new Set(['Borrow', 'Lend', 'Opening']);
 const LACC = { Borrow: 1, Receive: 1, Lend: -1, Repay: -1 };
@@ -1933,8 +1933,9 @@ function compose(kind, id, dup) {
   const exLoans = editing && kind === 'exp' ? S.loan.filter(l => l.ref === id && l.action === 'Lend') : [];
   const exSplitAmts = {}; exLoans.forEach(l => { exSplitAmts[l.person] = r2((exSplitAmts[l.person] || 0) + (+l.amount || 0)); });
   const exSplitTotal = r2(exLoans.reduce((s, l) => s + (+l.amount || 0), 0));
-  const exTrfGoal = editing && kind === 'trf' ? S.goal.find(g => g.ref === id && g.action === 'Release') : null;
-  U.c = { mine: !!v.mine, kind, id: editing ? id : null, orig: editing ? JSON.parse(JSON.stringify(src)) : null, trfSeg: exTrfGoal ? { m: 'goal', g: exTrfGoal.goalId } : { m: 'free' }, cat: v.category || S.prefs.lastCat || visCats()[0].name, acc: v.account || def(kind), from: v.from || def(kind), to: v.to || '', src: v.source || S.cfg.sources[0], type: v.type || S.cfg.invTypes[0], splitOn: exLoans.length > 0, split: Object.keys(exSplitAmts), splitMe: exLoans.length ? (+v.amount > 0) : true, splitMode: exLoans.length > 1 ? 'cust' : 'eq', splitAmts: exSplitAmts, splitStep: 0, photo: null };
+  const exTrfGoal = (editing && kind === 'trf') ? S.goal.find(x => x.ref === id && x.action === 'Release') : null;
+  const exTrfToGoal = editing && kind === 'trf' ? S.goal.find(g => g.ref === id && g.action === 'Add') : null;
+  U.c = { mine: !!v.mine, kind, id: editing ? id : null, orig: editing ? JSON.parse(JSON.stringify(src)) : null, trfSeg: exTrfGoal ? { m: 'goal', g: exTrfGoal.goalId } : { m: 'free' }, trfToSeg: exTrfToGoal ? { m: 'goal', g: exTrfToGoal.goalId } : { m: 'free' }, cat: v.category || S.prefs.lastCat || visCats()[0].name, acc: v.account || def(kind), from: v.from || def(kind), to: v.to || '', src: v.source || S.cfg.sources[0], type: v.type || S.cfg.invTypes[0], splitOn: exLoans.length > 0, split: Object.keys(exSplitAmts), splitMe: exLoans.length ? (+v.amount > 0) : true, splitMode: exLoans.length > 1 ? 'cust' : 'eq', splitAmts: exSplitAmts, splitStep: 0, photo: null };
   if (!visCats().some(c => c.name === U.c.cat) && !v.category) U.c.cat = visCats()[0].name;
   if (kind === 'trf' && !U.c.to) U.c.to = (S.accounts.find(a => !a.archived && a.name !== U.c.from) || {}).name || '';
   if (kind === 'inv' && !src) { const ia = live(a => a.type === 'investment')[0]; U.c.to = ia ? ia.name : ''; }
@@ -1957,7 +1958,7 @@ function compose(kind, id, dup) {
     h += `<div class="lbl">Source</div>` + chipsOf('src', uniq(S.cfg.sources.concat(v.source || [])).map(x => ({ v: x, l: esc(x) })), U.c.src);
   } else if (kind === 'trf') {
     h += `<div class="chips" style="margin-top:12px"><button class="chip" data-act="trPreset" data-p="atm">🏧 ATM withdrawal</button><button class="chip" data-act="trPreset" data-p="dep">💵 Cash deposit</button>${S.accounts.some(a => a.type === 'card' && !a.archived) ? '<button class="chip" data-act="trPreset" data-p="card">💳 Pay card bill</button>' : ''}</div>`;
-    h += `<div class="lbl">From</div>` + accChips('from', U.c.from, () => true) + `<div id="trfSegBox"></div><div class="lbl">To</div>` + accChips('to', U.c.to, () => true);
+    h += `<div class="lbl">From</div>` + accChips('from', U.c.from, () => true) + `<div id="trfSegBox"></div><div class="lbl">To</div>` + accChips('to', U.c.to, () => true) + `<div id="trfToSegBox"></div>`;
   } else {
     h += `<div class="lbl">Type</div>` + chipsOf('type', uniq(S.cfg.invTypes.concat(v.type || [])).map(x => ({ v: x, l: esc(x) })), U.c.type);
     h += `<div class="lbl">Paid from</div>` + accChips('from', U.c.from, spendable);
@@ -2028,7 +2029,7 @@ function recallSet(L) { const c = U.c; if (!c || !L) return; if (c.kind === 'exp
 ACT.recallUse = () => { const c = U.c; if (!c || !c.recall) return; recallSet(c.recall); c.touched = true; noteRecall(false); buzz(6); };
 let recallT = 0;
 IN.cRem = el => { const box = $('#remSug'); if (box && U.c && U.c.kind === 'exp') box.innerHTML = noteSugChips(U.c.cat, el.value || '', 'sug', 'tagAdd'); clearTimeout(recallT); recallT = setTimeout(() => noteRecall(true), 350); };
-IN.pdRemk = el => { if (U.pd) U.pd.note = el.value || ''; const box = $('#pdSugBox'); if (box && U.pd) box.innerHTML = noteSugChips(U.pd.cat, el.value || '', 'pdNote', 'pdTag'); };
+IN.pdRemk = el => { if (U.pd) U.pd.note = el.value || ''; const box = $('#pdSugBox'); if (box && U.pd) box.innerHTML = noteSugChips(U.pd.cat, el.value || '', 'pdNote', 'pdTag'); const cb = $('#pdClearBtn'); if (cb) cb.style.display = el.value ? 'flex' : 'none'; };
 ACT.trPreset = el => {
   const bank = live(a => a.type === 'bank')[0], cash = live(a => a.type === 'cash')[0], card = live(a => a.type === 'card')[0], p = el.dataset.p;
   if ((p === 'atm' || p === 'dep') && (!bank || !cash)) return toast('Needs a bank and a cash account');
@@ -2214,9 +2215,11 @@ function updCompose() {
   const raw = $('#cAmt').value, a = parseAmt(raw);
   const oAcc = c.kind === 'exp' || c.kind === 'inc' ? c.acc : '';
   $('#amtHint').textContent = (/\d[+\-]/.test(raw) && a > 0 ? '= ' + fmtINR(a, 'x') : '') + (oAcc && isOthers(oAcc) ? (c.mine ? '  👥 From ' + oAcc + "'s money · you'll owe it back" : '  👥 ' + oAcc + "'s money: not counted as yours") : '');
-  if (c.kind === 'trf') trfSegBox(a);
-  const segTag = c.kind === 'trf' && c.trfSeg ? (c.trfSeg.m === 'surplus' ? ' (Surplus)' : c.trfSeg.m === 'goal' ? ' (' + ((goalById(c.trfSeg.g) || {}).name || 'Goal') + ')' : '') : '';
-  const lbl = { exp: c.cat, inc: c.src, trf: (c.from || '?') + segTag + ' → ' + (c.to || '?'), inv: c.type }[c.kind];
+  if (c.kind === 'trf') { trfSegBox(a); trfToSegBox(); }
+  const _segNm = s => !s ? '' : (s.m === 'surplus' ? ' (Surplus)' : s.m === 'goal' ? ' (' + ((goalById(s.g) || {}).name || 'Goal') + ')' : '');
+  const segTag = c.kind === 'trf' ? _segNm(c.trfSeg) : '';
+  const toSegTag = c.kind === 'trf' ? _segNm(c.trfToSeg) : '';
+  const lbl = { exp: c.cat, inc: c.src, trf: (c.from || '?') + segTag + ' → ' + (c.to || '?') + toSegTag, inv: c.type }[c.kind];
   $('#cSave').textContent = (c.id ? 'Update' : 'Save') + (a > 0 ? ' ' + fmtINR(a, 'x') : '') + ' · ' + lbl;
   if (c.kind === 'exp') {
     $('#remSug').innerHTML = noteSugChips(c.cat, ($('#cRem') || {}).value || '', 'sug', 'tagAdd');
@@ -2388,19 +2391,22 @@ ACT.cSave = async () => {
   else if (c.kind === 'inc') { if (!c.acc) return toast('Pick an account'); row = { id, ts, account: c.acc, amount: a, source: c.src, remarks: rem, payee: c.orig ? (c.orig.payee || '') : '' }; sheet = 'Income'; }
   else if (c.kind === 'trf') {
     if (!c.from || !c.to) return toast('Pick both accounts');
-    if (c.from === c.to) return toast('From and To must be different');
     const seg = c.trfSeg || { m: 'free' };
+    const toSeg = c.trfToSeg || { m: 'free' };
+    const sameAcc = c.from === c.to;
+    const sameSeg = seg.m === toSeg.m && (seg.m !== 'goal' || seg.g === toSeg.g);
+    if (sameAcc && sameSeg) return toast('Pick a different To account or segment');
     let trfRem = rem;
+    const segLabel = s => s.m === 'surplus' ? 'Surplus' : s.m === 'goal' ? ((goalById(s.g) || {}).name || 'Goal') : 'Free';
     if (seg.m === 'surplus') {
       if (surplusOf(c.from) <= 0.004) return toast('No Surplus left in ' + c.from);
-      if (!trfRem || /^self transfer$/i.test(trfRem)) trfRem = 'Self transfer (from Surplus)';
+      if (a > surplusOf(c.from) + 0.004) return toast('Only ' + fmtINR(surplusOf(c.from)) + ' is in Surplus in ' + c.from);
     } else if (seg.m === 'goal') {
       const gg = goalById(seg.g);
       if (!gg) return toast('Pick a valid goal');
       const exG = c.id ? S.goal.filter(x => x.ref === c.id && x.goalId === gg.id && x.account === c.from && x.action === 'Release').reduce((s, x) => s + (+x.amount || 0), 0) : 0;
       const gRoom = r2(((C.gIn[gg.id] || {})[c.from] || 0) + exG);
       if (a > gRoom + 0.004) return toast('Only ' + fmtINR(gRoom) + ' is in ' + gg.name + ' inside ' + c.from);
-      if (!trfRem || /^self transfer$/i.test(trfRem)) trfRem = 'From ' + gg.name;
     } else {
       const acF = acc(c.from);
       if (acF && acF.type !== 'card' && ts >= (acF.openingDate || '')) {
@@ -2411,7 +2417,14 @@ ACT.cSave = async () => {
         if (hasSegs && r2(effFree - a) < -0.004 && !confirm(c.from + ' only has ' + fmtINR(effFree) + ' free (money is in Surplus / Goals / pockets).\n\nPush free balance to ' + fmtINR(r2(effFree - a)) + ' anyway?')) return;
       }
     }
-    row = { id, ts, from: c.from, to: c.to, amount: a, remarks: trfRem }; sheet = 'Transfers'; out = c.from;
+    if (toSeg.m === 'goal' && !goalById(toSeg.g)) return toast('Pick a valid destination goal');
+    if (!trfRem || /^self transfer$/i.test(trfRem)) {
+      if (sameAcc) trfRem = segLabel(seg) + ' → ' + segLabel(toSeg);
+      else if (seg.m !== 'free' && toSeg.m !== 'free') trfRem = segLabel(seg) + ' → ' + segLabel(toSeg);
+      else if (seg.m !== 'free') trfRem = 'From ' + segLabel(seg);
+      else if (toSeg.m !== 'free') trfRem = 'To ' + segLabel(toSeg);
+    }
+    row = { id, ts, from: c.from, to: c.to, amount: a, remarks: trfRem }; sheet = 'Transfers'; out = sameAcc ? null : c.from;
   }
   else { if (!c.from) return toast('Pick an account'); row = { id, ts, from: c.from, amount: a, type: c.type, name: ($('#cName').value || '').trim(), to: c.to || '', remarks: rem }; sheet = 'Investments'; out = c.from; }
   const gLink = c.id ? S.goal.filter(g => g.ref === c.id) : [];
@@ -2466,15 +2479,29 @@ ACT.cSave = async () => {
   } else ops.unshift(up(sheet, row));
   if (c.kind === 'trf') {
     const seg = c.trfSeg || { m: 'free' };
+    const toSeg = c.trfToSeg || { m: 'free' };
     gLink.forEach(g => ops.push(del('GoalLog', g.id)));
+    const spCfgNew = Object.assign({}, S.cfg.surplus || {});
+    let spChanged = false;
     if (seg.m === 'surplus') {
-      const sp0 = surplusOf(c.from), useSp = r2(Math.min(sp0, a)), spNew = r2(Math.max(0, sp0 - useSp));
-      const spCfgNew = Object.assign({}, S.cfg.surplus || {}, { [c.from]: spNew });
-      if (spNew <= 0.004) delete spCfgNew[c.from];
-      ops.push(cfgOp('surplus', spCfgNew));
-    } else if (seg.m === 'goal') {
+      const sp0 = Math.max(0, r2(+spCfgNew[c.from] || 0));
+      const spNew = r2(Math.max(0, sp0 - Math.min(sp0, a)));
+      if (spNew <= 0.004) delete spCfgNew[c.from]; else spCfgNew[c.from] = spNew;
+      spChanged = true;
+    }
+    if (toSeg.m === 'surplus') {
+      const spT0 = Math.max(0, r2(+spCfgNew[c.to] || 0));
+      spCfgNew[c.to] = r2(spT0 + a);
+      spChanged = true;
+    }
+    if (spChanged) ops.push(cfgOp('surplus', spCfgNew));
+    if (seg.m === 'goal') {
       const gg = goalById(seg.g);
-      if (gg) ops.push(up('GoalLog', { id: uid('L'), ts, goal: gg.name, amount: a, account: c.from, goalId: gg.id, action: 'Release', remarks: 'Transfer to ' + c.to, ref: id }));
+      if (gg) ops.push(up('GoalLog', { id: uid('L'), ts, goal: gg.name, amount: a, account: c.from, goalId: gg.id, action: 'Release', remarks: c.from === c.to ? 'Moved within ' + c.from : 'Transfer to ' + c.to, ref: id }));
+    }
+    if (toSeg.m === 'goal') {
+      const gt = goalById(toSeg.g);
+      if (gt) ops.push(up('GoalLog', { id: uid('L'), ts, goal: gt.name, amount: a, account: c.to, goalId: gt.id, action: 'Add', remarks: c.from === c.to ? 'Moved within ' + c.to : 'Transfer from ' + c.from, ref: id }));
     }
   } else gLink.forEach(g => ops.push(up('GoalLog', Object.assign({}, g, { amount: a, ts }))));
   /* spent someone's held money for myself → I owe them (linked Borrow, no bank movement) */
@@ -4031,13 +4058,14 @@ function pendForm() {
     if (P.act === 'inc') h += `<div class="lbl">Source</div><div class="chips wrap">${S.cfg.sources.map(s => chip('src', s, esc(s))).join('')}</div>`;
     if (P.act === 'inv') h += `<div class="lbl">Invested into</div><div class="chips wrap">${live(a => a.type === 'investment').map(a => chip('to', a.name, '📈 ' + esc(a.name))).join('')}</div>`;
     const sg = pdNoteSug(P, p), tg = P.act === 'exp' ? allTags() : [];
-    h += `<div class="lbl">Note ${p.payee ? '<small class="mute">(bank name kept: ' + esc(p.payee) + ')</small>' : ''}</div><input id="pdRemk" value="${esc(P.note)}" placeholder="e.g. Breakfast #goa-trip" maxlength="140" autocomplete="off" data-in="pdRemk">${p.payee && P.act === 'exp' && p.dir === 'debit' ? `<label class="check" style="margin-top:8px"><input type="checkbox" id="pdAutoRule" ${((S.cfg.autoPayees || {})[autoPayeeKey(p.payee)]) ? 'checked' : ''}> ⚡ Auto-file future payments to <b>${esc(p.payee)}</b></label>` : ''}<div class="chips" id="pdSugBox" style="margin-top:8px">${noteSugChips(P.cat, P.note, 'pdNote', 'pdTag')}</div>`;
+    h += `<div class="lbl">Note ${p.payee ? '<small class="mute">(bank name kept: ' + esc(p.payee) + ')</small>' : ''}</div>${p.payee && P.act === 'exp' && p.dir === 'debit' ? `<label class="check" style="margin:2px 0 8px"><input type="checkbox" id="pdAutoRule" ${((S.cfg.autoPayees || {})[autoPayeeKey(p.payee)]) ? 'checked' : ''}> ⚡ Auto-file future payments to <b>${esc(p.payee)}</b></label>` : ''}<div class="chips" id="pdSugBox" style="margin:0 0 8px">${noteSugChips(P.cat, P.note, 'pdNote', 'pdTag')}</div><div style="position:relative;display:flex;align-items:center"><input id="pdRemk" value="${esc(P.note)}" placeholder="e.g. Breakfast #goa-trip" maxlength="140" autocomplete="off" data-in="pdRemk" style="width:100%;padding-right:42px"><button type="button" id="pdClearBtn" data-act="pdClearNote" aria-label="Clear note" style="position:absolute;right:6px;background:var(--soft);border:1px solid var(--line);color:var(--mute);width:30px;height:30px;border-radius:50%;font-size:16px;line-height:1;display:${P.note ? 'flex' : 'none'};align-items:center;justify-content:center;cursor:pointer">×</button></div>`;
   }
   if (P.act === 'ignore') h += `<div class="hint">Use Ignore when you already logged this by hand, or it isn't yours. Brokeless never learns from it.</div>`;
   h += `<button class="btn big" data-act="pdSave">${P.act === 'ignore' ? 'Ignore this message' : 'Save'}</button><details class="hint"><summary>Original SMS</summary>${esc(p.raw || '')}</details>`;
   openSheet(p.dir === 'credit' ? 'Money received' : 'Money paid', h, 'tall');
 }
-ACT.pdNote = el => { $('#pdRemk').value = el.dataset.v; U.pd.note = el.dataset.v; };
+ACT.pdNote = el => { $('#pdRemk').value = el.dataset.v; U.pd.note = el.dataset.v; const cb = $('#pdClearBtn'); if (cb) cb.style.display = el.dataset.v ? 'flex' : 'none'; };
+ACT.pdClearNote = () => { const inp = $('#pdRemk'); if (!inp) return; inp.value = ''; if (U.pd) U.pd.note = ''; const cb = $('#pdClearBtn'); if (cb) cb.style.display = 'none'; const box = $('#pdSugBox'); if (box && U.pd) box.innerHTML = noteSugChips(U.pd.cat, '', 'pdNote', 'pdTag'); inp.focus(); buzz(6); };
 /* note ideas: what you called this payee before, then your usual notes in the picked category */
 function pdNoteSug(P, p) {
   const L = payeeNotes(p.payee, payeeFind(p.payee));
@@ -7210,6 +7238,43 @@ ACT.trfSeg = el => {
   } else {
     U.c.trfSeg = { m };
   }
+  buzz(6);
+  updCompose();
+};
+
+function trfToSegBox() {
+  const box = $('#trfToSegBox'); if (!box || !U.c || U.c.kind !== 'trf') return;
+  const c = U.c, to = c.to;
+  const acT = to ? acc(to) : null;
+  if (!to || !acT || acT.type === 'card' || isOthers(to)) { box.innerHTML = ''; return; }
+  const sp = surplusOf(to);
+  const fr = free(to);
+  const actGoals = S.goals.filter(g => !g.archived && g.status !== 'Closed');
+  const toSeg = c.trfToSeg || { m: 'free' };
+  const fromSeg = c.trfSeg || { m: 'free' };
+  const sameAcc = c.from && c.from === to;
+  const sameSeg = sameAcc && fromSeg.m === toSeg.m && (fromSeg.m !== 'goal' || fromSeg.g === toSeg.g);
+  let h = `<div class="lbl" style="margin-top:10px">To segment in ${esc(to)}</div>`;
+  if (sameSeg) {
+    h += `<div class="hint" style="margin:0 0 8px;color:#F59E0B">⚠️ Pick a different segment below (e.g. <b>Surplus</b> or a <b>Goal</b>) to move money within ${esc(to)}.</div>`;
+  }
+  h += `<div class="chips wrap">`;
+  h += `<button class="chip ${toSeg.m === 'free' ? 'on' : ''}" data-act="trfToSeg" data-m="free">🏦 Free <small class="${fr < 0 ? 'red' : ''}">${inr(fr, 1)}</small></button>`;
+  h += `<button class="chip ${toSeg.m === 'surplus' ? 'on' : ''}" data-act="trfToSeg" data-m="surplus">💎 Surplus <small class="green">${inr(sp, 1)}</small></button>`;
+  actGoals.forEach(g => {
+    const gb = r2((C.gIn[g.id] || {})[to] || 0);
+    const on = toSeg.m === 'goal' && toSeg.g === g.id;
+    h += `<button class="chip ${on ? 'on' : ''}" data-act="trfToSeg" data-m="goal" data-g="${esc(g.id)}">${esc(g.emoji || '🎯')} ${esc(g.name)}${gb > 0.004 ? ` <small>${inr(gb, 1)}</small>` : ''}</button>`;
+  });
+  h += `</div>`;
+  box.innerHTML = h;
+}
+
+ACT.trfToSeg = el => {
+  if (!U.c || U.c.kind !== 'trf') return;
+  const m = el.dataset.m;
+  if (m === 'goal') U.c.trfToSeg = { m: 'goal', g: el.dataset.g };
+  else U.c.trfToSeg = { m };
   buzz(6);
   updCompose();
 };
